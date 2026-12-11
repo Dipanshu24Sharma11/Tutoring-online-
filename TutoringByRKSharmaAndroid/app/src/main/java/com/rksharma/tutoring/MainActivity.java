@@ -21,6 +21,9 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
+import android.util.Base64;
 import com.google.firebase.firestore.FieldValue;
 import org.json.JSONObject;
 import java.util.HashMap;
@@ -412,6 +415,100 @@ public class MainActivity extends Activity {
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}if(newPassword==null||newPassword.length()<6){respond(cb,error("New password must be at least 6 characters."));return;}
             com.google.firebase.auth.AuthCredential credential=com.google.firebase.auth.EmailAuthProvider.getCredential(u.getEmail(),oldPassword);
             u.reauthenticate(credential).addOnSuccessListener(v->u.updatePassword(newPassword).addOnSuccessListener(done->respond(cb,success("Firebase password updated."))).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error("Current password is incorrect or sign-in expired.")));
+        }
+
+
+        private interface MeetingAction { void run(com.google.firebase.firestore.DocumentSnapshot meeting, Map<String,Object> profile); }
+        private void withMeetingAccess(String meetingId, boolean staffOnly, String cb, MeetingAction action) {
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
+            if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(userDoc->{
+                Map<String,Object> p=userDoc.getData();
+                if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
+                firestore.collection("meetings").document(meetingId).get().addOnSuccessListener(meeting->{
+                    if(!meeting.exists()){respond(cb,error("Meeting not found."));return;}
+                    String batchId=meeting.getString("batchId"), role=String.valueOf(p.get("role"));
+                    java.util.List<String> ids=(java.util.List<String>)p.get("batchIds");
+                    boolean admin="admin".equals(role);
+                    boolean teacher="teacher".equals(role)&&u.getUid().equals(meeting.getString("teacherId"));
+                    boolean member=ids!=null&&ids.contains(batchId);
+                    if(!admin&&!teacher&&!member){respond(cb,error("You are not a member of this class."));return;}
+                    if(staffOnly&&!admin&&!teacher){respond(cb,error("Only the assigned teacher or admin can do this."));return;}
+                    action.run(meeting,p);
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void sendRoomMessage(String meetingId,String messageText,String cb) {
+            String clean=messageText==null?"":messageText.trim();
+            if(clean.isEmpty()||clean.length()>2000){respond(cb,error("Message must be between 1 and 2000 characters."));return;}
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->{
+                com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
+                Map<String,Object> data=new HashMap<>();
+                data.put("meetingId",meetingId);data.put("batchId",meeting.getString("batchId"));
+                data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","User")));
+                data.put("text",clean);data.put("createdAt",FieldValue.serverTimestamp());
+                firestore.collection("roomChats").add(data).addOnSuccessListener(ref->respond(cb,success("Message sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
+            });
+        }
+        @JavascriptInterface public void listRoomMessages(String meetingId,String cb) {
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomChats").whereEqualTo("meetingId",meetingId).get()
+                .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
+        }
+        @JavascriptInterface public void saveRoomBoard(String meetingId,String dataUrl,String cb) {
+            withMeetingAccess(meetingId,true,cb,(meeting,p)->{
+                String batchId=meeting.getString("batchId");
+                if(dataUrl==null||dataUrl.isEmpty()){
+                    Map<String,Object> blank=new HashMap<>();blank.put("meetingId",meetingId);blank.put("batchId",batchId);
+                    blank.put("updatedBy",auth.getCurrentUser().getUid());blank.put("downloadUrl","");blank.put("updatedAt",FieldValue.serverTimestamp());
+                    firestore.collection("roomBoards").document(meetingId).set(blank).addOnSuccessListener(v->respond(cb,success("Whiteboard cleared."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    return;
+                }
+                try{
+                    int comma=dataUrl.indexOf(',');
+                    byte[] bytes=Base64.decode(comma>=0?dataUrl.substring(comma+1):dataUrl,Base64.DEFAULT);
+                    if(bytes.length>5*1024*1024){respond(cb,error("Whiteboard image is too large."));return;}
+                    StorageReference ref=FirebaseStorage.getInstance().getReference().child("roomBoards/"+batchId+"/"+meetingId+"/board.jpg");
+                    ref.putBytes(bytes).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
+                        Map<String,Object> board=new HashMap<>();board.put("meetingId",meetingId);board.put("batchId",batchId);
+                        board.put("updatedBy",auth.getCurrentUser().getUid());board.put("downloadUrl",uri.toString());board.put("updatedAt",FieldValue.serverTimestamp());
+                        firestore.collection("roomBoards").document(meetingId).set(board).addOnSuccessListener(v->respond(cb,success("Whiteboard synced."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
+                }catch(Exception e){respond(cb,error("Could not process whiteboard image."));}
+            });
+        }
+        @JavascriptInterface public void getRoomBoard(String meetingId,String cb) {
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomBoards").document(meetingId).get().addOnSuccessListener(d->{
+                try{JSONObject out=new JSONObject();out.put("success",true);out.put("downloadUrl",d.exists()?String.valueOf(d.get("downloadUrl")==null?"":d.get("downloadUrl")):"");respond(cb,out.toString());}
+                catch(Exception e){respond(cb,error("Could not read whiteboard."));}
+            }).addOnFailureListener(e->respond(cb,error(message(e)))));
+        }
+        @JavascriptInterface public void uploadRoomFile(String meetingId,String fileName,String mimeType,String dataUrl,String cb) {
+            withMeetingAccess(meetingId,true,cb,(meeting,p)->{
+                try{
+                    int comma=dataUrl==null?-1:dataUrl.indexOf(',');
+                    if(comma<0){respond(cb,error("Invalid file data."));return;}
+                    byte[] bytes=Base64.decode(dataUrl.substring(comma+1),Base64.DEFAULT);
+                    if(bytes.length>10*1024*1024){respond(cb,error("Each class attachment must be 10 MB or smaller."));return;}
+                    String batchId=meeting.getString("batchId");
+                    String safeName=(fileName==null?"file":fileName).replaceAll("[^A-Za-z0-9._-]","_");
+                    String storagePath="roomAttachments/"+batchId+"/"+meetingId+"/"+java.util.UUID.randomUUID().toString()+"_"+safeName;
+                    StorageReference ref=FirebaseStorage.getInstance().getReference().child(storagePath);
+                    com.google.firebase.storage.StorageMetadata metadata=new com.google.firebase.storage.StorageMetadata.Builder()
+                        .setContentType(mimeType==null||mimeType.isEmpty()?"application/octet-stream":mimeType).build();
+                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
+                        com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
+                        Map<String,Object> item=new HashMap<>();item.put("meetingId",meetingId);item.put("batchId",batchId);
+                        item.put("name",fileName==null?"Attachment":fileName);item.put("contentType",mimeType==null?"":mimeType);
+                        item.put("downloadUrl",uri.toString());item.put("storagePath",storagePath);item.put("uploadedBy",u.getUid());
+                        item.put("by",String.valueOf(p.getOrDefault("name","Teacher")));item.put("createdAt",FieldValue.serverTimestamp());
+                        firestore.collection("roomAttachments").add(item).addOnSuccessListener(doc->respond(cb,success("Attachment uploaded to Firebase Storage."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
+                }catch(Exception e){respond(cb,error("Could not upload attachment."));}
+            });
+        }
+        @JavascriptInterface public void listRoomFiles(String meetingId,String cb) {
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomAttachments").whereEqualTo("meetingId",meetingId).get()
+                .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
 
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
