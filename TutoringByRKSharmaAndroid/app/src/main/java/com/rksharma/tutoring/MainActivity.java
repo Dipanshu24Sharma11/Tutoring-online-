@@ -17,6 +17,8 @@ import android.webkit.WebSettings;
 import android.widget.Toast;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
@@ -230,6 +232,99 @@ public class MainActivity extends Activity {
         private void requireAdmin(String cb,AdminAction action){com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(d->{Map<String,Object> p=d.getData();if(!adminProfile(p)){respond(cb,error("Administrator permission required."));return;}action.run(p);}).addOnFailureListener(e->respond(cb,error(message(e))));}
         private void listUserBatchDocs(String cb,java.util.List<String> ids,int i,org.json.JSONArray out){if(i>=ids.size()){try{JSONObject r=new JSONObject();r.put("success",true);r.put("batches",out);respond(cb,r.toString());}catch(Exception e){respond(cb,error("Could not format batches."));}return;}firestore.collection("batches").document(ids.get(i)).get().addOnSuccessListener(d->{if(d.exists())try{JSONObject b=new JSONObject();b.put("id",d.getId());b.put("name",d.getString("name"));b.put("course",d.getString("course"));out.put(b);}catch(Exception ignored){}listUserBatchDocs(cb,ids,i+1,out);}).addOnFailureListener(e->respond(cb,error(message(e))));}
         @JavascriptInterface public void listBatches(String cb){com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(d->{Map<String,Object> p=d.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}if("admin".equals(p.get("role"))){firestore.collection("batches").get().addOnSuccessListener(s->{org.json.JSONArray a=new org.json.JSONArray();for(com.google.firebase.firestore.QueryDocumentSnapshot x:s)try{JSONObject b=new JSONObject();b.put("id",x.getId());b.put("name",x.getString("name"));b.put("course",x.getString("course"));a.put(b);}catch(Exception ignored){}try{JSONObject r=new JSONObject();r.put("success",true);r.put("batches",a);respond(cb,r.toString());}catch(Exception e){respond(cb,error("Could not format batches."));}}).addOnFailureListener(e->respond(cb,error(message(e))));}else{java.util.List<String> ids=(java.util.List<String>)p.get("batchIds");listUserBatchDocs(cb,ids==null?new java.util.ArrayList<>():ids,0,new org.json.JSONArray());}}).addOnFailureListener(e->respond(cb,error(message(e))));}
+        @JavascriptInterface public void createManagedUser(String name,String email,String password,String role,String batchId,String contact,String cb) {
+            requireAdmin(cb, adminData -> {
+                String cleanName = name == null ? "" : name.trim();
+                String cleanEmail = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+                if (cleanName.isEmpty() || !cleanEmail.contains("@") || password == null || password.length() < 6) {
+                    respond(cb, error("Enter a name, valid email and password of at least 6 characters.")); return;
+                }
+                if (!java.util.Arrays.asList("student","teacher","admin").contains(role)) {
+                    respond(cb, error("Invalid account role.")); return;
+                }
+                if (!"admin".equals(role) && (batchId == null || batchId.trim().isEmpty())) {
+                    // Batch assignment is optional; the user can be assigned later from Batch Management.
+                }
+                FirebaseApp secondary = null;
+                FirebaseAuth secondaryAuth = null;
+                try {
+                    String appName = "managed-user-" + java.util.UUID.randomUUID().toString();
+                    secondary = FirebaseApp.initializeApp(MainActivity.this, FirebaseApp.getInstance().getOptions(), appName);
+                    secondaryAuth = FirebaseAuth.getInstance(secondary);
+                } catch (Exception e) {
+                    respond(cb, error("Could not initialize the account creator: " + message(e))); return;
+                }
+                final FirebaseApp secondaryApp = secondary;
+                final FirebaseAuth creator = secondaryAuth;
+                creator.createUserWithEmailAndPassword(cleanEmail, password)
+                    .addOnSuccessListener(result -> {
+                        String newUid = result.getUser().getUid();
+                        Map<String,Object> profile = new HashMap<>();
+                        profile.put("name", cleanName);
+                        profile.put("email", cleanEmail);
+                        profile.put("role", role);
+                        profile.put("approved", true);
+                        profile.put("status", "approved");
+                        profile.put("createdBy", auth.getCurrentUser() == null ? "" : auth.getCurrentUser().getUid());
+                        profile.put("createdAt", FieldValue.serverTimestamp());
+                        java.util.List<String> batchIds = new java.util.ArrayList<>();
+                        if (!"admin".equals(role) && batchId != null && !batchId.trim().isEmpty()) batchIds.add(batchId.trim());
+                        profile.put("batchIds", batchIds);
+                        firestore.collection("users").document(newUid).set(profile)
+                            .addOnSuccessListener(v -> {
+                                if (!batchIds.isEmpty()) {
+                                    String field = "teacher".equals(role) ? "teacherIds" : "studentIds";
+                                    firestore.collection("batches").document(batchIds.get(0)).update(field, FieldValue.arrayUnion(newUid))
+                                        .addOnSuccessListener(done -> {
+                                            creator.signOut(); secondaryApp.delete();
+                                            respond(cb, success("Firebase account and profile created."));
+                                        })
+                                        .addOnFailureListener(e -> {
+                                            firestore.collection("users").document(newUid).delete();
+                                            creator.signOut(); secondaryApp.delete();
+                                            respond(cb, error("Auth account was created but batch assignment failed: " + message(e)));
+                                        });
+                                } else {
+                                    creator.signOut(); secondaryApp.delete();
+                                    respond(cb, success("Firebase account and profile created."));
+                                }
+                            })
+                            .addOnFailureListener(e -> {
+                                result.getUser().delete();
+                                creator.signOut(); secondaryApp.delete();
+                                respond(cb, error("Could not save the Firestore profile: " + message(e)));
+                            });
+                    })
+                    .addOnFailureListener(e -> {
+                        creator.signOut(); secondaryApp.delete();
+                        respond(cb, error(message(e)));
+                    });
+            });
+        }
+
+        @JavascriptInterface public void listAllUsers(String cb) {
+            requireAdmin(cb, p -> firestore.collection("users").get()
+                .addOnSuccessListener(s -> {
+                    try {
+                        org.json.JSONArray a = new org.json.JSONArray();
+                        for (com.google.firebase.firestore.QueryDocumentSnapshot d : s) {
+                            JSONObject x = new JSONObject();
+                            x.put("uid", d.getId());
+                            x.put("name", String.valueOf(d.getData().getOrDefault("name", "User")));
+                            x.put("email", String.valueOf(d.getData().getOrDefault("email", "")));
+                            x.put("role", String.valueOf(d.getData().getOrDefault("role", "")));
+                            x.put("status", String.valueOf(d.getData().getOrDefault("status", "pending")));
+                            x.put("approved", Boolean.TRUE.equals(d.get("approved")));
+                            Object ids = d.get("batchIds");
+                            x.put("batchIds", ids instanceof java.util.List ? new org.json.JSONArray((java.util.Collection<?>) ids) : new org.json.JSONArray());
+                            a.put(x);
+                        }
+                        JSONObject out = new JSONObject(); out.put("success", true); out.put("users", a);
+                        respond(cb, out.toString());
+                    } catch (Exception e) { respond(cb, error("Could not format account list.")); }
+                }).addOnFailureListener(e -> respond(cb, error(message(e)))));
+        }
+
         @JavascriptInterface public void listStaff(String cb){requireAdmin(cb,p->firestore.collection("users").whereEqualTo("role","teacher").get().addOnSuccessListener(s->sendUsers(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));}
         @JavascriptInterface public void listStudents(String cb){requireAdmin(cb,p->firestore.collection("users").whereEqualTo("role","student").get().addOnSuccessListener(s->sendUsers(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));}
         private void sendUsers(String cb,com.google.firebase.firestore.QuerySnapshot s){try{org.json.JSONArray a=new org.json.JSONArray();for(com.google.firebase.firestore.QueryDocumentSnapshot d:s){JSONObject x=new JSONObject();x.put("uid",d.getId());x.put("name",d.getString("name"));x.put("email",d.getString("email"));a.put(x);}JSONObject r=new JSONObject();r.put("success",true);r.put("users",a);respond(cb,r.toString());}catch(Exception e){respond(cb,error("Could not format user list."));}}
