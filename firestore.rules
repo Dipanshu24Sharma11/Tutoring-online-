@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
+    function approved() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc(request.auth.uid).approved == true
+        && userDoc(request.auth.uid).status == 'approved';
+    }
+    function admin() {
+      return approved() && userDoc(request.auth.uid).role == 'admin';
+    }
+    function hasBatch(batchId) {
+      return approved()
+        && userDoc(request.auth.uid).batchIds is list
+        && batchId in userDoc(request.auth.uid).batchIds;
+    }
+    function assignedTeacher(batchId) {
+      return approved()
+        && userDoc(request.auth.uid).role == 'teacher'
+        && exists(/databases/$(database)/documents/batches/$(batchId))
+        && request.auth.uid in get(/databases/$(database)/documents/batches/$(batchId)).data.teacherIds;
+    }
+    function canReadBatch(batchId) {
+      return admin() || hasBatch(batchId) || assignedTeacher(batchId);
+    }
+    function staffForBatch(batchId) {
+      return admin() || assignedTeacher(batchId);
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      // New sign-ups can create only a pending student profile. They cannot self-approve
+      // or choose a privileged role.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','email','role','approved','status','createdAt','batchIds'])
+        && request.resource.data.role == 'student'
+        && request.resource.data.approved == false
+        && request.resource.data.status == 'pending'
+        && request.resource.data.batchIds is list
+        && request.resource.data.batchIds.size() == 0;
+      allow update, delete: if admin();
+    }
+
+    match /batches/{batchId} {
+      allow read: if admin()
+        || (approved() && request.auth.uid in resource.data.teacherIds)
+        || (approved() && request.auth.uid in resource.data.studentIds);
+      allow create, update, delete: if admin();
+    }
+
+    match /{collection}/{docId} {
+      // Batch-scoped learning content. Documents must carry a batchId.
+      allow read: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance','submissions']
+        && resource.data.batchId is string
+        && canReadBatch(resource.data.batchId);
+      allow create: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance']
+        && request.resource.data.batchId is string
+        && staffForBatch(request.resource.data.batchId);
+      allow update, delete: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance']
+        && resource.data.batchId is string
+        && staffForBatch(resource.data.batchId);
+      // Student submissions: students may create/read their own submission only.
+      allow create: if collection == 'submissions'
+        && approved()
+        && userDoc(request.auth.uid).role == 'student'
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.batchId is string
+        && hasBatch(request.resource.data.batchId);
+      allow update, delete: if collection == 'submissions' && admin();
+    }
+  }
+}
