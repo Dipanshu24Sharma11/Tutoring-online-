@@ -97,8 +97,7 @@ service cloud.firestore {
       // The UID-scoped path makes a student's history private. Only batch staff
       // can create or change the mirrored history rows.
       allow get, list: if approved() && request.auth.uid == uid
-        && userDoc(uid).role == 'student'
-        && resource.data.studentId == uid;
+        && userDoc(uid).role == 'student';
       allow create, update: if request.resource.data.studentId == uid
         && request.resource.data.status in ['Present','Absent']
         && request.resource.data.batchId is string
