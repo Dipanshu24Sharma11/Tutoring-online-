@@ -22,6 +22,55 @@
 .student-mode .layout{display:block}.student-mode #nav{position:fixed;z-index:20;left:0;right:0;bottom:0;top:auto;height:76px;border-radius:20px 20px 0 0;border:1px solid #e4edf8;background:#fffffffa;box-shadow:0 -5px 25px #102a5014;padding:6px 5px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;gap:2px}.student-mode .nav{flex:1;min-width:0;width:auto;margin:0;padding:5px 1px;background:transparent!important;color:#53627a!important;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px}.student-mode .nav .nav-icon{font-size:20px;line-height:1.15}.student-mode .nav.active{color:#078ce8!important}.student-mode .nav.active small{font-weight:850}.student-mode main{padding-bottom:90px}.student-mode footer{padding-bottom:90px}
 @media(max-width:760px){.layout{grid-template-columns:1fr}.side:not(.student-mode #nav){position:static;display:flex;overflow:auto;gap:4px}.nav{white-space:nowrap;width:auto}.grid,.room-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr}h1{font-size:23px}.video-grid{grid-template-columns:1fr 1fr}.attendance-overview{gap:14px}.attendance-ring{width:96px;height:96px;flex-basis:96px}.attendance-copy h2{font-size:17px}.attendance-copy .count{font-size:24px}.day-choice .day-num{width:34px;height:36px}.day-choice{font-size:12px}.homework-promo{padding:12px}.homework-promo button{white-space:nowrap;font-size:12px}}
 
+
+/* Premium full-app colour system */
+:root{--blue:#55a9e8;--navy:#245184;--ink:#1b2b49;--muted:#687995;--line:#e3eaf6;--bg:#f3f7ff;--yellow:#ffd34e;--purple:#7856d8;--cyan:#21a6c7;--orange:#ef9340;--green:#168b65;--red:#c94d5a}
+body{background:radial-gradient(ellipse at 8% 0%,#e4f0ff 0,transparent 34%),radial-gradient(ellipse at 95% 10%,#fff4cf 0,transparent 28%),#f5f8ff}
+header{background:#ffffffed;backdrop-filter:blur(14px);border-bottom:1px solid #dce7f7;box-shadow:0 4px 18px #183d7310}
+.logo{background:linear-gradient(135deg,#63b9ed,#8bd7f5);color:#fff;box-shadow:0 5px 12px #2463d833}
+main{padding-top:8px}
+.card{border:1px solid #e4ebf7;border-radius:19px;box-shadow:0 8px 24px #193a7010;transition:transform .18s ease,box-shadow .18s ease}
+.card h2{color:#18366d}
+.pill{background:#e7f1ff;color:#2165c8}
+button{transition:filter .15s ease,transform .15s ease}
+button:hover{filter:brightness(.98);transform:translateY(-1px)}
+button.primary{background:linear-gradient(135deg,#58afea,#3296dc);box-shadow:0 5px 13px #2864dc30}
+button.green{background:#e3f8ed;color:#137b57}
+input:focus,select:focus,textarea:focus{outline:3px solid #dff2ff;border-color:#72bce9}
+#home>.row{padding:20px 22px;margin-bottom:16px;border-radius:22px;background:linear-gradient(120deg,#397fc5 0%,#55a9e8 58%,#83d4ed 100%);color:#fff;box-shadow:0 12px 26px #174b912b}
+#home>.row h1,#home>.row small,#home>.row #desc{color:#fff}
+#home>.row #desc{opacity:.85}
+#home>.row .pill{background:#ffdc68;color:#62480b}
+#stats .stat{border:0;border-radius:17px;padding:16px;background:linear-gradient(145deg,#fff,#f3f8ff);box-shadow:0 7px 18px #244b8312;position:relative;overflow:hidden}
+#stats .stat:before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:#65b8eb}
+#stats .stat:nth-child(2):before{background:#f3bd35}#stats .stat:nth-child(3):before{background:#20a47b}#stats .stat:nth-child(4):before{background:#8b68df}
+#stats .stat strong{color:#1b4e9b}
+#home>.grid:nth-of-type(3)>.card:first-child{background:linear-gradient(145deg,#fff,#f0f7ff);border-top:4px solid #68b9eb}
+#home>.grid:nth-of-type(3)>.card:last-child{background:linear-gradient(145deg,#fff,#fff9e8);border-top:4px solid #f1c443}
+#home>.grid:nth-of-type(4)>.card:first-child{background:linear-gradient(145deg,#fff,#fff4e9);border-top:4px solid #ed9a4c}
+#home>.grid:nth-of-type(4)>.card:last-child{background:linear-gradient(145deg,#fff,#f5f0ff);border-top:4px solid #9270dc}
+#nav{box-shadow:0 8px 24px #1a3e7410}
+.nav{border-radius:11px;padding:10px 11px}
+.nav.active{background:linear-gradient(100deg,#e5f4ff,#f3faff);color:#287fc0;box-shadow:inset 3px 0 #69bbed}
+#accounts .card:nth-child(1),#batches .card:nth-child(1){border-top:4px solid #347fe0;background:linear-gradient(145deg,#fff,#f4f8ff)}
+#accounts .card:nth-child(2),#batches .card:nth-child(2){border-top:4px solid #8a6add}
+#approvals .card{border-top:4px solid #f0bd38;background:linear-gradient(145deg,#fff,#fffaf0)}
+#homework .card:first-child{border-top:4px solid #ed9a43;background:linear-gradient(145deg,#fff,#fff8ef)}
+#homework .card:last-child,#submissions .card{border-top:4px solid #20a47b}
+#tests .card:first-child{border-top:4px solid #8b68df;background:linear-gradient(145deg,#fff,#f8f4ff)}
+#tests .card:last-child{border-top:4px solid #68b9eb}
+#notices .card:first-child{border-top:4px solid #edb93d;background:linear-gradient(145deg,#fff,#fffbed)}
+#notices .card:last-child{border-top:4px solid #27a5c7}
+#materials .card:first-child{border-top:4px solid #27a5c7;background:linear-gradient(145deg,#fff,#effcff)}
+#materials .card:last-child{border-top:4px solid #20a47b}
+#meetings .card:first-child{border-top:4px solid #8b68df;background:linear-gradient(145deg,#fff,#f8f5ff)}
+#meetings .card:nth-child(2){border-top:4px solid #68b9eb}#meetings .card:nth-child(3){border-top:4px solid #20a47b}
+#calendar .timetable-calendar{background:linear-gradient(145deg,#fff,#f1f7ff);border-color:#d8e8fb}
+#calendar .homework-promo{box-shadow:0 7px 18px #edbd421c}
+.badge{background:#eaf1ff;color:#315f9e}.badge.green{background:#e3f8ed;color:#137b57}.badge.orange{background:#fff1db;color:#9b6415}
+.progress{background:#e6edf8}.progress span{background:linear-gradient(90deg,#66b9eb,#45c2d8)}
+@media(max-width:760px){#home>.row{padding:16px;border-radius:18px}#stats .stat{padding:12px}#stats .stat strong{font-size:21px}.card{border-radius:16px}}
+
 </style></head>
 <body>
 <header><div class="brand"><span class="logo">RK</span>Tutoring by R.K. Sharma</div><div class="toolbar"><span id="who" class="muted"></span><button id="logout" class="hidden">Sign out</button></div></header>
