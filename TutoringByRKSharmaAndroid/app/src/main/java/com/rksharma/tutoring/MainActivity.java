@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     }
 
     private interface AdminAction { void run(Map<String,Object> profile); }
+    private interface MeetingAction { void run(com.google.firebase.firestore.DocumentSnapshot meeting, Map<String,Object> profile); }
     private class FirebaseBridge {
         @JavascriptInterface public void signIn(String email, String password, String callbackId) {
             auth.signInWithEmailAndPassword(email.trim(), password)
@@ -418,7 +419,6 @@ public class MainActivity extends Activity {
         }
 
 
-        private interface MeetingAction { void run(com.google.firebase.firestore.DocumentSnapshot meeting, Map<String,Object> profile); }
         private void withMeetingAccess(String meetingId, boolean staffOnly, String cb, MeetingAction action) {
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
             if(u==null){respond(cb,error("Sign in again."));return;}
