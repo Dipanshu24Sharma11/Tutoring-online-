@@ -194,6 +194,37 @@ public class MainActivity extends Activity {
             }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
         }
 
+        @JavascriptInterface public void createBatch(String name, String course, String callbackId) {
+            com.google.firebase.auth.FirebaseUser current = auth.getCurrentUser();
+            if (current == null) { respond(callbackId, error("Please sign in again.")); return; }
+            String adminUid = current.getUid();
+            firestore.collection("users").document(adminUid).get().addOnSuccessListener(adminDoc -> {
+                Map<String,Object> adminData = adminDoc.getData();
+                if (adminData == null || !"admin".equals(adminData.get("role"))
+                    || !Boolean.TRUE.equals(adminData.get("approved")) || !"approved".equals(adminData.get("status"))) {
+                    respond(callbackId, error("Administrator permission required.")); return;
+                }
+                String cleanName = name == null ? "" : name.trim();
+                if (cleanName.isEmpty()) { respond(callbackId, error("Enter a batch name.")); return; }
+                String batchId = java.util.UUID.randomUUID().toString().replace("-", "");
+                Map<String,Object> batch = new HashMap<>();
+                batch.put("name", cleanName);
+                batch.put("course", course == null ? "" : course.trim());
+                batch.put("teacherIds", new java.util.ArrayList<String>());
+                batch.put("studentIds", new java.util.ArrayList<String>());
+                batch.put("createdBy", adminUid);
+                batch.put("createdAt", com.google.firebase.Timestamp.now());
+                firestore.collection("batches").document(batchId).set(batch)
+                    .addOnSuccessListener(v -> {
+                        try {
+                            JSONObject out = new JSONObject();
+                            out.put("success", true); out.put("batchId", batchId);
+                            respond(callbackId, out.toString());
+                        } catch (Exception e) { respond(callbackId, error("Batch created, but response could not be prepared.")); }
+                    }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
+            }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
+        }
+
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
     }
 
