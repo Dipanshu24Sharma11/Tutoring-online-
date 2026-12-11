@@ -54,9 +54,11 @@ service cloud.firestore {
 
     match /{collection}/{docId} {
       // Batch-scoped learning content. Documents must carry a batchId.
-      allow read: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance','submissions']
+      allow read: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance']
         && resource.data.batchId is string
         && canReadBatch(resource.data.batchId);
+      allow read: if collection == 'submissions' && approved()
+        && (admin() || assignedTeacher(resource.data.batchId) || resource.data.studentId == request.auth.uid);
       allow create: if collection in ['assignments','tests','notices','materials','classes','meetings','recordings','attendance']
         && request.resource.data.batchId is string
         && staffForBatch(request.resource.data.batchId);
@@ -70,7 +72,11 @@ service cloud.firestore {
         && request.resource.data.studentId == request.auth.uid
         && request.resource.data.batchId is string
         && hasBatch(request.resource.data.batchId);
-      allow update, delete: if collection == 'submissions' && admin();
+      allow update: if collection == 'submissions' && approved()
+        && resource.data.studentId == request.auth.uid
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.batchId == resource.data.batchId;
+      allow delete: if collection == 'submissions' && admin();
     }
   }
 }
