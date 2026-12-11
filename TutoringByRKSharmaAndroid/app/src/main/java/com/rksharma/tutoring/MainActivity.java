@@ -400,6 +400,15 @@ public class MainActivity extends Activity {
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
+        @JavascriptInterface public void deleteBatch(String batchId,String cb){
+            requireAdmin(cb,adminData->firestore.collection("batches").document(batchId).get().addOnSuccessListener(b->{
+                if(!b.exists()){respond(cb,error("Batch not found."));return;}
+                java.util.List<String> teachers=(java.util.List<String>)b.get("teacherIds");
+                java.util.List<String> students=(java.util.List<String>)b.get("studentIds");
+                if((teachers!=null&&!teachers.isEmpty())||(students!=null&&!students.isEmpty())){respond(cb,error("Remove all teacher and student assignments before deleting this batch."));return;}
+                b.getReference().delete().addOnSuccessListener(v->respond(cb,success("Batch deleted from Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e)))));
+        }
         @JavascriptInterface public void changePassword(String oldPassword,String newPassword,String cb){
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}if(newPassword==null||newPassword.length()<6){respond(cb,error("New password must be at least 6 characters."));return;}
             com.google.firebase.auth.AuthCredential credential=com.google.firebase.auth.EmailAuthProvider.getCredential(u.getEmail(),oldPassword);
