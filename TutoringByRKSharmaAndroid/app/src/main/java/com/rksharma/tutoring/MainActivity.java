@@ -513,7 +513,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void listRoomMessages(String meetingId,String cb) {
-            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomChats").whereEqualTo("meetingId",meetingId).get()
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomChats").whereEqualTo("meetingId",meetingId).whereEqualTo("batchId",meeting.getString("batchId")).get()
                 .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
         @JavascriptInterface public void saveRoomBoard(String meetingId,String dataUrl,String cb) {
@@ -569,7 +569,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void listRoomFiles(String meetingId,String cb) {
-            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomAttachments").whereEqualTo("meetingId",meetingId).get()
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomAttachments").whereEqualTo("meetingId",meetingId).whereEqualTo("batchId",meeting.getString("batchId")).get()
                 .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
 
