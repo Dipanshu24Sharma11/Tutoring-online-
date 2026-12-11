@@ -8,6 +8,12 @@ on:
     paths:
       - 'TutoringByRKSharmaAndroid/**'
       - '.github/workflows/build-apk.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'TutoringByRKSharmaAndroid/**'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
