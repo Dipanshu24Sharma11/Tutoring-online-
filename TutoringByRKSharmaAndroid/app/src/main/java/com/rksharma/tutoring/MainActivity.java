@@ -353,8 +353,8 @@ public class MainActivity extends Activity {
                     java.util.List<String> tids=(java.util.List<String>)b.get("teacherIds");
                     if(!"admin".equals(role)&&( !"teacher".equals(role)||tids==null||!tids.contains(u.getUid()))){respond(cb,error("You are not assigned to this batch."));return;}
                     org.json.JSONArray arr=new org.json.JSONArray();
-                    if(ids==null||ids.isEmpty()){try{JSONObject o=new JSONObject();o.put("success",true);o.put("users",arr);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format students."));}return;}
-                    listBatchStudentDocs(cb,ids,0,arr);
+                    if(ids!=null)for(String id:ids)try{JSONObject x=new JSONObject();x.put("uid",id);x.put("name","Student");arr.put(x);}catch(Exception ignored){}
+                    try{JSONObject o=new JSONObject();o.put("success",true);o.put("users",arr);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format students."));}
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
@@ -386,7 +386,7 @@ public class MainActivity extends Activity {
             firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(d->{Map<String,Object> p=d.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
                 com.google.firebase.firestore.Query q;
                 if("admin".equals(p.get("role")))q=firestore.collection("submissions");
-                else if("teacher".equals(p.get("role"))){java.util.List<String> ids=(java.util.List<String>)p.get("batchIds");if(ids==null||ids.isEmpty()){sendLearningItems(cb,new com.google.firebase.firestore.QuerySnapshot(){});return;}q=firestore.collection("submissions").whereIn("batchId",ids.subList(0,Math.min(ids.size(),10)));}
+                else if("teacher".equals(p.get("role"))){java.util.List<String> ids=(java.util.List<String>)p.get("batchIds");fetchLearningItems(cb,"submissions",ids==null?new java.util.ArrayList<>():ids,0,new org.json.JSONArray());return;}
                 else q=firestore.collection("submissions").whereEqualTo("studentId",u.getUid());
                 q.get().addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
