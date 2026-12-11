@@ -155,11 +155,11 @@ public class MainActivity extends Activity {
                     || !Boolean.TRUE.equals(adminData.get("approved")) || !"approved".equals(adminData.get("status"))) {
                     respond(callbackId, error("Administrator permission required.")); return;
                 }
-                firestore.collection("users").whereEqualTo("role", "student")
-                    .whereEqualTo("approved", false).get().addOnSuccessListener(snapshot -> {
+                firestore.collection("users").whereEqualTo("role", "student").get().addOnSuccessListener(snapshot -> {
                         try {
                             org.json.JSONArray users = new org.json.JSONArray();
                             for (com.google.firebase.firestore.QueryDocumentSnapshot doc : snapshot) {
+                                if (!Boolean.FALSE.equals(doc.get("approved"))) continue;
                                 JSONObject user = new JSONObject();
                                 user.put("uid", doc.getId());
                                 user.put("name", String.valueOf(doc.getData().getOrDefault("name", "Student")));
