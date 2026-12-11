@@ -3,24 +3,32 @@
 ## Firebase-backed features in the current implementation
 - Firebase Email/Password sign-in and student self-registration with pending approval.
 - Admin approval and managed account creation.
-- Firestore batch creation, batch listing, teacher/student multi-batch assignment.
-- Homework, tests, notices, study materials, recordings (as external links), and meeting schedules.
-- Attendance records are now written to the Firestore `attendance` collection.
-- Students can submit homework answers to Firestore `submissions`; students query their own submissions and staff query submissions for their batches.
-- Change Password now reauthenticates against Firebase Authentication and updates the actual account password.
-- Firestore rules restrict submission access to the student who submitted, assigned teacher, or admin.
+- Firestore batch creation, batch listing, teacher/student multi-batch assignment, and guarded batch deletion.
+- Homework, tests, notices, study materials, meeting schedules, and externally hosted recording links.
+- Attendance is stored in Firestore; staff attendance lists resolve real student names.
+- Students submit homework answers to Firestore; staff can review submissions for their batches.
+- Password changes reauthenticate with Firebase Authentication.
+- Classroom chat messages are stored in Firestore and refreshed for room members.
+- Whiteboard snapshots are uploaded to Firebase Storage and the current board URL is stored in Firestore.
+- Classroom attachments are uploaded to Firebase Storage with Firestore metadata.
+- Jitsi is used for multi-user live video in the external Jitsi app/browser. The in-app room is for shared chat, whiteboard, and files.
 
-## Still incomplete / requires follow-up
-- Batch deletion still needs a Firestore-backed delete flow and safe handling of assigned users/content.
-- Classroom chat, whiteboard synchronization, and room attachments are still local/demo features.
-- Attendance currently identifies students by their IDs in the attendance picker; a privacy-safe student-name lookup is still needed.
-- Attachment files on homework/tests/materials are currently embedded in Firestore payloads with a small size limit; production use should move them to Firebase Storage.
-- Live multi-user video is not implemented in the custom room UI. Meetings launch Jitsi externally; public Jitsi does not automatically provide cloud recording.
-- Recording publication is a link to externally hosted recordings, not an in-app recording service.
-- Google sign-in and Play Store release signing remain unimplemented.
+## Setup required before classroom collaboration works
+1. In Firebase Console, enable **Storage** for the same Firebase project.
+2. Publish the repository's `firestore.rules` in Firestore Rules.
+3. Publish the repository's `storage.rules` in Firebase Storage Rules.
+4. Build and install a fresh APK after the GitHub Actions workflow succeeds.
+5. Test with one admin, one assigned teacher, and one student assigned to the same batch.
+
+## Remaining limitations / follow-up
+- Homework, test, and study-material attachments are still stored as small base64 payloads in Firestore (the UI limits combined files to about 400 KB). Move these to Firebase Storage before production use.
+- The class recording page publishes links to recordings hosted elsewhere. The app does not provide cloud recording of the Jitsi meeting; recording the teacher's local device is not a substitute for recording all participants.
+- Google sign-in is not configured; it requires a Google OAuth web client ID and Firebase Console setup.
+- Play Store release signing requires a private signing keystore controlled by the app owner. Do not put keystore passwords or private keys in the public repository.
+- Progress analytics and the admin dashboard statistics still need a full server-backed calculation and end-to-end verification.
+- Batch deletion is deliberately blocked while students or teachers remain assigned; associated historical content must be reviewed before deletion.
 
 ## Deployment and testing
-- After pulling the latest repository changes, build and install a fresh APK.
-- Deploy the repository's updated `firestore.rules` in Firebase Console before testing submissions.
-- Test with an admin, a teacher assigned to a batch, and a student assigned to the same batch.
-- This project must not be treated as production-complete until the remaining items above are implemented and end-to-end tested.
+- Firestore and Storage rules must both be deployed before classroom chat, whiteboard, and attachment operations can be tested.
+- A successful APK build checks compilation and bundled JavaScript syntax, but does not prove Firebase rules, Storage bucket setup, or live multi-user behavior. Test using admin, teacher, and student accounts.
+- Do not treat the app as production-complete until the end-to-end tests above pass.
