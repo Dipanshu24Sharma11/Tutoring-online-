@@ -340,6 +340,72 @@ public class MainActivity extends Activity {
         private void appendItems(org.json.JSONArray a,com.google.firebase.firestore.QuerySnapshot s){for(com.google.firebase.firestore.QueryDocumentSnapshot d:s){try{JSONObject x=new JSONObject();x.put("id",d.getId());for(String k:d.getData().keySet()){Object v=d.get(k);if(v instanceof com.google.firebase.Timestamp)v=((com.google.firebase.Timestamp)v).toDate().toString();else if(v instanceof java.util.List)v=new org.json.JSONArray((java.util.Collection<?>)v);else if(v instanceof Map)v=new JSONObject((Map<?,?>)v);x.put(k,v==null?JSONObject.NULL:v);}a.put(x);}catch(Exception ignored){}}}
         private void sendLearningItems(String cb,com.google.firebase.firestore.QuerySnapshot s){org.json.JSONArray a=new org.json.JSONArray();appendItems(a,s);try{JSONObject o=new JSONObject();o.put("success",true);o.put("items",a);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format items."));}}
         private Map<String,Object> jsonMap(JSONObject object) throws Exception {Map<String,Object> out=new HashMap<>();java.util.Iterator<String> keys=object.keys();while(keys.hasNext()){String key=keys.next();Object value=object.get(key);if(value instanceof JSONObject)value=jsonMap((JSONObject)value);else if(value instanceof org.json.JSONArray){org.json.JSONArray array=(org.json.JSONArray)value;java.util.List<Object> list=new java.util.ArrayList<>();for(int i=0;i<array.length();i++){Object item=array.get(i);list.add(item instanceof JSONObject?jsonMap((JSONObject)item):item);}value=list;}if(value==JSONObject.NULL)value=null;out.put(key,value);}return out;}
+
+        @JavascriptInterface public void listBatchStudents(String batchId,String cb) {
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
+            if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(meDoc->{
+                Map<String,Object> p=meDoc.getData(); String role=p==null?"":String.valueOf(p.get("role"));
+                if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
+                firestore.collection("batches").document(batchId).get().addOnSuccessListener(b->{
+                    if(!b.exists()){respond(cb,error("Batch not found."));return;}
+                    java.util.List<String> ids=(java.util.List<String>)b.get("studentIds");
+                    java.util.List<String> tids=(java.util.List<String>)b.get("teacherIds");
+                    if(!"admin".equals(role)&&( !"teacher".equals(role)||tids==null||!tids.contains(u.getUid()))){respond(cb,error("You are not assigned to this batch."));return;}
+                    org.json.JSONArray arr=new org.json.JSONArray();
+                    if(ids==null||ids.isEmpty()){try{JSONObject o=new JSONObject();o.put("success",true);o.put("users",arr);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format students."));}return;}
+                    listBatchStudentDocs(cb,ids,0,arr);
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        private void listBatchStudentDocs(String cb,java.util.List<String> ids,int i,org.json.JSONArray arr){
+            if(i>=ids.size()){try{JSONObject o=new JSONObject();o.put("success",true);o.put("users",arr);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format students."));}return;}
+            firestore.collection("users").document(ids.get(i)).get().addOnSuccessListener(d->{if(d.exists()&&"student".equals(d.getString("role")))try{JSONObject x=new JSONObject();x.put("uid",d.getId());x.put("name",d.getString("name"));arr.put(x);}catch(Exception ignored){}listBatchStudentDocs(cb,ids,i+1,arr);}).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        private boolean staffCanAccessBatch(String uid,Map<String,Object> p,String batchId){if(p==null)return false;if("admin".equals(p.get("role")))return true;if(!"teacher".equals(p.get("role")))return false;return true;}
+        @JavascriptInterface public void getAttendance(String batchId,String date,String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(ud->{Map<String,Object> p=ud.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
+                firestore.collection("batches").document(batchId).get().addOnSuccessListener(b->{java.util.List<String> tids=(java.util.List<String>)b.get("teacherIds");if(!"admin".equals(p.get("role"))&&(!"teacher".equals(p.get("role"))||tids==null||!tids.contains(u.getUid()))){respond(cb,error("You are not assigned to this batch."));return;}
+                    firestore.collection("attendance").document(batchId+"_"+date).get().addOnSuccessListener(d->{try{JSONObject o=new JSONObject();o.put("success",true);Map<String,Object> rec=d.exists()?(Map<String,Object>)d.get("records"):new HashMap<>();o.put("records",rec==null?new JSONObject():new JSONObject(rec));respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not read attendance."));}}).addOnFailureListener(e->respond(cb,error(message(e))));
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void setAttendance(String batchId,String date,String studentUid,String status,String cb){
+            if(!"Present".equals(status)&&!"Absent".equals(status)&&!status.isEmpty()){respond(cb,error("Invalid attendance status."));return;}
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(ud->{Map<String,Object> p=ud.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
+                firestore.collection("batches").document(batchId).get().addOnSuccessListener(b->{java.util.List<String> tids=(java.util.List<String>)b.get("teacherIds"),sids=(java.util.List<String>)b.get("studentIds");if(!"admin".equals(p.get("role"))&&(!"teacher".equals(p.get("role"))||tids==null||!tids.contains(u.getUid()))){respond(cb,error("You are not assigned to this batch."));return;}if(sids==null||!sids.contains(studentUid)){respond(cb,error("Student is not assigned to this batch."));return;}
+                    com.google.firebase.firestore.DocumentReference ref=firestore.collection("attendance").document(batchId+"_"+date);
+                    ref.get().addOnSuccessListener(existing->{Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("date",date);Map<String,Object> rec=existing.exists()?(Map<String,Object>)existing.get("records"):new HashMap<>();if(rec==null)rec=new HashMap<>();if(status.isEmpty())rec.remove(studentUid);else rec.put(studentUid,status);data.put("records",rec);data.put("updatedAt",com.google.firebase.Timestamp.now());ref.set(data).addOnSuccessListener(v->respond(cb,success("Attendance saved to Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));}).addOnFailureListener(e->respond(cb,error(message(e))));
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void listSubmissions(String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(d->{Map<String,Object> p=d.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))){respond(cb,error("Approved account required."));return;}
+                com.google.firebase.firestore.Query q;
+                if("admin".equals(p.get("role")))q=firestore.collection("submissions");
+                else if("teacher".equals(p.get("role"))){java.util.List<String> ids=(java.util.List<String>)p.get("batchIds");if(ids==null||ids.isEmpty()){sendLearningItems(cb,new com.google.firebase.firestore.QuerySnapshot(){});return;}q=firestore.collection("submissions").whereIn("batchId",ids.subList(0,Math.min(ids.size(),10)));}
+                else q=firestore.collection("submissions").whereEqualTo("studentId",u.getUid());
+                q.get().addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void submitHomework(String assignmentId,String batchId,String answer,String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(d->{Map<String,Object> p=d.getData();java.util.List<String> ids=p==null?null:(java.util.List<String>)p.get("batchIds");if(p==null||!"student".equals(p.get("role"))||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))||ids==null||!ids.contains(batchId)){respond(cb,error("You are not approved for this batch."));return;}
+                firestore.collection("assignments").document(assignmentId).get().addOnSuccessListener(a->{if(!a.exists()||!batchId.equals(a.getString("batchId"))){respond(cb,error("Homework not found for this batch."));return;}
+                    Map<String,Object> data=new HashMap<>();data.put("assignmentId",assignmentId);data.put("assignmentTitle",a.getString("title"));data.put("batchId",batchId);data.put("studentId",u.getUid());data.put("studentName",String.valueOf(p.getOrDefault("name","Student")));data.put("text",answer.trim());data.put("updatedAt",com.google.firebase.Timestamp.now());
+                    firestore.collection("submissions").document(assignmentId+"_"+u.getUid()).set(data).addOnSuccessListener(v->respond(cb,success("Homework submitted to Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void changePassword(String oldPassword,String newPassword,String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}if(newPassword==null||newPassword.length()<6){respond(cb,error("New password must be at least 6 characters."));return;}
+            com.google.firebase.auth.AuthCredential credential=com.google.firebase.auth.EmailAuthProvider.getCredential(u.getEmail(),oldPassword);
+            u.reauthenticate(credential).addOnSuccessListener(v->u.updatePassword(newPassword).addOnSuccessListener(done->respond(cb,success("Firebase password updated."))).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error("Current password is incorrect or sign-in expired.")));
+        }
+
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
     }
 
