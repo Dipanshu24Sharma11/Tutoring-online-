@@ -154,11 +154,11 @@ public class MainActivity extends Activity {
     }
     private String error(String message) {
         try { JSONObject o = new JSONObject(); o.put("success", false); o.put("message", message); return o.toString(); }
-        catch (Exception ignored) { return "{\\"success\\":false}"; }
+        catch (Exception ignored) { return "{\"success\":false}"; }
     }
     private String success(String message) {
         try { JSONObject o = new JSONObject(); o.put("success", true); o.put("message", message); return o.toString(); }
-        catch (Exception ignored) { return "{\\"success\\":true}"; }
+        catch (Exception ignored) { return "{\"success\":true}"; }
     }
     private void respond(String callbackId, String payload) {
         runOnUiThread(() -> {
