@@ -468,7 +468,7 @@ public class MainActivity extends Activity {
                     byte[] bytes=Base64.decode(comma>=0?dataUrl.substring(comma+1):dataUrl,Base64.DEFAULT);
                     if(bytes.length>5*1024*1024){respond(cb,error("Whiteboard image is too large."));return;}
                     StorageReference ref=FirebaseStorage.getInstance().getReference().child("roomBoards/"+batchId+"/"+meetingId+"/board.jpg");
-                    ref.putBytes(bytes).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
+                    ref.putBytes(bytes,new com.google.firebase.storage.StorageMetadata.Builder().setContentType("image/jpeg").build()).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
                         Map<String,Object> board=new HashMap<>();board.put("meetingId",meetingId);board.put("batchId",batchId);
                         board.put("updatedBy",auth.getCurrentUser().getUid());board.put("downloadUrl",uri.toString());board.put("updatedAt",FieldValue.serverTimestamp());
                         firestore.collection("roomBoards").document(meetingId).set(board).addOnSuccessListener(v->respond(cb,success("Whiteboard synced."))).addOnFailureListener(e->respond(cb,error(message(e))));
