@@ -45,7 +45,7 @@
  </div>
 </section>
 <section id="progress" class="page hidden"><div class="card"><h2>Batch progress</h2><div id="progressList"></div></div></section>
-<section id="settings" class="page hidden"><div class="card"><h2>Change password</h2><label>Current password<input id="oldPassword" type="password"></label><label>New password<input id="newPassword" type="password"></label><button id="changePassword" class="primary">Update password</button><p id="passwordMsg" class="msg"></p></div><div class="card"><h2>Data backup</h2><div class="toolbar"><button id="exportData">Export backup JSON</button><label style="margin:0">Import backup<input id="importData" type="file" accept=".json"></label><button id="resetData" class="danger">Reset demo data</button></div><p class="muted">Keep a backup before clearing browser data or changing devices.</p><p id="backupMsg" class="msg"></p></div></section>
+<section id="settings" class="page hidden"><div class="card"><h2>Change password</h2><label>Current password<input id="oldPassword" type="password"></label><label>New password<input id="newPassword" type="password"></label><button id="changePassword" class="primary">Update password</button><p id="passwordMsg" class="msg"></p></div><div class="card"><h2>Local cache backup</h2><div class="toolbar"><button id="exportData">Export local cache</button><label style="margin:0">Import local cache<input id="importData" type="file" accept=".json"></label><button id="resetData" class="danger">Clear local cache</button></div><p class="muted">This backup includes only local display cache. It does not export, import, or delete Firebase accounts, batches, homework, or attendance.</p><p id="backupMsg" class="msg"></p></div></section>
 </div></div></section>
 </main><footer>© 2026 Tutoring by R.K. Sharma · Learning Portal</footer>
 <script>
@@ -127,7 +127,7 @@ $('publishRecording').onclick=()=>{let title=$('recordingTitle').value.trim(),ba
 $('changePassword').onclick=()=>{let old=$('oldPassword').value,p=$('newPassword').value;if(!old||p.length<6)return $('passwordMsg').textContent='Enter current password and a new password of at least 6 characters.';$('changePassword').disabled=true;$('passwordMsg').textContent='Updating Firebase password…';callNativeAuth('changePassword',[old,p],r=>{$('changePassword').disabled=false;$('passwordMsg').textContent=r.message||(r.success?'Password updated.':'Password update failed.');if(r.success){$('oldPassword').value='';$('newPassword').value=''}})};
 $('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='rk-sharma-portal-backup.json';a.click();URL.revokeObjectURL(url);$('backupMsg').textContent='Backup downloaded.'};
 $('importData').onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!Array.isArray(obj.users)||!Array.isArray(obj.batches))throw Error();db=obj;save();me=db.users.find(u=>u.id===me.id)||db.users[0];start();$('backupMsg').textContent='Backup imported.'}catch(e){$('backupMsg').textContent='Invalid backup file.'}};
-$('resetData').onclick=()=>{if(confirm('Delete all local portal data and restore the demo?')){db=JSON.parse(JSON.stringify(seed));save();me=db.users[0];start()}};
+$('resetData').onclick=()=>{if(confirm('Clear only this device's local cache? Firebase data will not be deleted.')){db=JSON.parse(JSON.stringify(seed));save();me=db.users[0];start()}};
 if(!localStorage.getItem(KEY))save();
 })();
 </script></body></html>
