@@ -352,9 +352,8 @@ public class MainActivity extends Activity {
                     java.util.List<String> ids=(java.util.List<String>)b.get("studentIds");
                     java.util.List<String> tids=(java.util.List<String>)b.get("teacherIds");
                     if(!"admin".equals(role)&&( !"teacher".equals(role)||tids==null||!tids.contains(u.getUid()))){respond(cb,error("You are not assigned to this batch."));return;}
-                    org.json.JSONArray arr=new org.json.JSONArray();
-                    if(ids!=null)for(String id:ids)try{JSONObject x=new JSONObject();x.put("uid",id);x.put("name","Student");arr.put(x);}catch(Exception ignored){}
-                    try{JSONObject o=new JSONObject();o.put("success",true);o.put("users",arr);respond(cb,o.toString());}catch(Exception e){respond(cb,error("Could not format students."));}
+                    if(ids==null)ids=new java.util.ArrayList<>();
+                    listBatchStudentDocs(cb,ids,0,new org.json.JSONArray());
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
