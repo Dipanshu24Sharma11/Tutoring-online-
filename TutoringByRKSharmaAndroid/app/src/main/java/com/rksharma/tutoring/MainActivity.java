@@ -21,6 +21,7 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import android.util.Base64;
@@ -37,6 +38,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
     private FirebaseAuth auth;
     private FirebaseFirestore firestore;
+    private final Map<String, ListenerRegistration> roomChatListeners = new HashMap<>();
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -532,6 +534,33 @@ public class MainActivity extends Activity {
             withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomChats").whereEqualTo("meetingId",meetingId).whereEqualTo("batchId",meeting.getString("batchId")).get()
                 .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
+        @JavascriptInterface public void startRoomChatListener(String meetingId,String cb) {
+            withMeetingAccess(meetingId,false,cb,(meeting,p)->{
+                ListenerRegistration old=roomChatListeners.remove(meetingId);
+                if(old!=null)old.remove();
+                ListenerRegistration registration=firestore.collection("roomChats")
+                    .whereEqualTo("meetingId",meetingId)
+                    .whereEqualTo("batchId",meeting.getString("batchId"))
+                    .addSnapshotListener((snapshot,e)->{
+                        if(e!=null){pushRoomChatUpdate(meetingId,error(message(e)));return;}
+                        if(snapshot==null)return;
+                        org.json.JSONArray items=new org.json.JSONArray();
+                        appendItems(items,snapshot);
+                        try{JSONObject out=new JSONObject();out.put("success",true);out.put("items",items);pushRoomChatUpdate(meetingId,out.toString());}
+                        catch(Exception ignored){}
+                    });
+                roomChatListeners.put(meetingId,registration);
+                respond(cb,success("Live classroom chat connected."));
+            });
+        }
+        @JavascriptInterface public void stopRoomChatListener(String meetingId) {
+            ListenerRegistration old=roomChatListeners.remove(meetingId);
+            if(old!=null)old.remove();
+        }
+        private void pushRoomChatUpdate(String meetingId,String payload) {
+            runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript(
+                "window.onRoomChatUpdate&&window.onRoomChatUpdate("+JSONObject.quote(meetingId)+","+JSONObject.quote(payload)+")",null);});
+        }
         @JavascriptInterface public void saveRoomBoard(String meetingId,String dataUrl,String cb) {
             withMeetingAccess(meetingId,true,cb,(meeting,p)->{
                 String batchId=meeting.getString("batchId");
@@ -590,6 +619,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
+    }
+
+    @Override protected void onDestroy() {
+        for(ListenerRegistration listener:roomChatListeners.values())listener.remove();
+        roomChatListeners.clear();
+        if(webView!=null)webView.destroy();
+        super.onDestroy();
     }
 
     private String message(Exception e) {
