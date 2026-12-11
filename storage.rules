@@ -37,7 +37,7 @@ service firebase.storage {
       allow read: if canReadBatch(batchId);
       allow write: if canManageBatch(batchId)
         && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('(image/.*|application/pdf|text/.*|application/vnd\\..*)');
+        && request.resource.contentType.matches('(image/.*|application/pdf|text/.*|application/octet-stream|application/vnd\\..*)');
     }
     match /learningFiles/{batchId}/{collection}/{fileName} {
       allow read: if canReadBatch(batchId)
