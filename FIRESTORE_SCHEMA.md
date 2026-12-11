@@ -36,3 +36,10 @@ New authenticated users create only a pending student profile (role=student, app
 
 ## Deploy caution
 The initial admin document created in the console must have `role=admin`, `approved=true`, and `status=approved`. If `status` is missing, the rules intentionally deny access until the admin document is corrected.
+
+
+## Attendance privacy model (updated)
+- Staff session records: `attendance/{batchId_date}/students/{studentUid}` with `batchId`, `date`, `studentId`, `status`, `markedBy`, and `updatedAt`.
+- Student history mirror: `users/{studentUid}/attendance/{batchId_date}` with the same attendance fields. Students can read only their own user-scoped history; only Admin or the assigned Teacher can create, update, or delete these records.
+- Admin and the assigned Teacher can read and mark attendance for their batch. A Teacher must also appear in the batch's `teacherIds`, and the student must appear in `studentIds`.
+- Legacy daily documents at `attendance/{batchId_date}` remain staff-readable only. They are not automatically migrated into per-student history; migrate old records before expecting students to see historical entries that predate this change.
