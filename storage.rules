@@ -41,11 +41,11 @@ service firebase.storage {
     }
     match /learningFiles/{batchId}/{collection}/{fileName} {
       allow read: if canReadBatch(batchId)
-        && collection in ['assignments','tests','materials'];
+        && collection in ['assignments','tests','materials','recordings'];
       allow write: if canManageBatch(batchId)
-        && collection in ['assignments','tests','materials']
+        && collection in ['assignments','tests','materials','recordings']
         && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('(image/.*|application/pdf|text/.*|application/vnd\\..*)');
+        && request.resource.contentType.matches('(image/.*|video/.*|application/pdf|text/.*|application/vnd\\..*)');
     }
   }
 }
