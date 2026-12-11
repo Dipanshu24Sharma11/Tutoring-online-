@@ -145,6 +145,55 @@ public class MainActivity extends Activity {
                 .addOnFailureListener(e -> respond(callbackId, error(message(e))));
         }
 
+        @JavascriptInterface public void listPendingStudents(String callbackId) {
+            com.google.firebase.auth.FirebaseUser current = auth.getCurrentUser();
+            if (current == null) { respond(callbackId, error("Please sign in again.")); return; }
+            String adminUid = current.getUid();
+            firestore.collection("users").document(adminUid).get().addOnSuccessListener(adminDoc -> {
+                Map<String,Object> adminData = adminDoc.getData();
+                if (adminData == null || !"admin".equals(adminData.get("role"))
+                    || !Boolean.TRUE.equals(adminData.get("approved")) || !"approved".equals(adminData.get("status"))) {
+                    respond(callbackId, error("Administrator permission required.")); return;
+                }
+                firestore.collection("users").whereEqualTo("role", "student")
+                    .whereEqualTo("approved", false).get().addOnSuccessListener(snapshot -> {
+                        try {
+                            org.json.JSONArray users = new org.json.JSONArray();
+                            for (com.google.firebase.firestore.QueryDocumentSnapshot doc : snapshot) {
+                                JSONObject user = new JSONObject();
+                                user.put("uid", doc.getId());
+                                user.put("name", String.valueOf(doc.getData().getOrDefault("name", "Student")));
+                                user.put("email", String.valueOf(doc.getData().getOrDefault("email", "")));
+                                user.put("status", String.valueOf(doc.getData().getOrDefault("status", "pending")));
+                                users.put(user);
+                            }
+                            JSONObject out = new JSONObject();
+                            out.put("success", true); out.put("users", users);
+                            respond(callbackId, out.toString());
+                        } catch (Exception e) { respond(callbackId, error("Could not format student list.")); }
+                    }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
+            }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
+        }
+
+        @JavascriptInterface public void setStudentApproval(String studentUid, boolean approved, String callbackId) {
+            com.google.firebase.auth.FirebaseUser current = auth.getCurrentUser();
+            if (current == null) { respond(callbackId, error("Please sign in again.")); return; }
+            String adminUid = current.getUid();
+            firestore.collection("users").document(adminUid).get().addOnSuccessListener(adminDoc -> {
+                Map<String,Object> adminData = adminDoc.getData();
+                if (adminData == null || !"admin".equals(adminData.get("role"))
+                    || !Boolean.TRUE.equals(adminData.get("approved")) || !"approved".equals(adminData.get("status"))) {
+                    respond(callbackId, error("Administrator permission required.")); return;
+                }
+                Map<String,Object> changes = new HashMap<>();
+                changes.put("approved", approved);
+                changes.put("status", approved ? "approved" : "rejected");
+                firestore.collection("users").document(studentUid).update(changes)
+                    .addOnSuccessListener(v -> respond(callbackId, success(approved ? "Student approved successfully." : "Student rejected.")))
+                    .addOnFailureListener(e -> respond(callbackId, error(message(e))));
+            }).addOnFailureListener(e -> respond(callbackId, error(message(e))));
+        }
+
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
     }
 
