@@ -94,11 +94,18 @@ service cloud.firestore {
       allow delete: if admin() || assignedTeacher(resource.data.batchId);
     }
     match /users/{uid}/attendance/{recordId} {
+      // The UID-scoped path makes a student's history private. Only batch staff
+      // can create or change the mirrored history rows.
       allow get, list: if approved() && request.auth.uid == uid
         && userDoc(uid).role == 'student'
-        && resource.data.studentId == uid
-        && hasBatch(resource.data.batchId);
-      allow create, update, delete: if false;
+        && resource.data.studentId == uid;
+      allow create, update: if request.resource.data.studentId == uid
+        && request.resource.data.status in ['Present','Absent']
+        && request.resource.data.batchId is string
+        && (admin() || assignedTeacher(request.resource.data.batchId))
+        && exists(/databases/$(database)/documents/batches/$(request.resource.data.batchId))
+        && uid in get(/databases/$(database)/documents/batches/$(request.resource.data.batchId)).data.studentIds;
+      allow delete: if admin() || assignedTeacher(resource.data.batchId);
     }
 
     match /{collection}/{docId} {
