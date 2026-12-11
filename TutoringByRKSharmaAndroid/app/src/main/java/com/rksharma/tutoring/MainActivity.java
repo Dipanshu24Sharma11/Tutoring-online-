@@ -474,7 +474,7 @@ public class MainActivity extends Activity {
             }
             firestore.collection(collections[index]).whereEqualTo("batchId",batchId).limit(1).get()
                 .addOnSuccessListener(snapshot->{
-                    if(!snapshot.isEmpty()){respond(cb,error("This batch still has "+collections[index]+" data. Archive it instead of deleting it."));return;}
+                    if(!snapshot.isEmpty()){respond(cb,error("This batch still has "+collections[index]+" data. Deletion is blocked to preserve this history."));return;}
                     checkBatchContentBeforeDelete(batchId,cb,index+1,collections);
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
