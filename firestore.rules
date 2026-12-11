@@ -77,6 +77,29 @@ service cloud.firestore {
         && request.resource.data.studentId == resource.data.studentId
         && request.resource.data.batchId == resource.data.batchId;
       allow delete: if collection == 'submissions' && admin();
+
+      // Shared classroom collaboration data.
+      allow read: if collection in ['roomChats','roomBoards','roomAttachments']
+        && resource.data.batchId is string
+        && canReadBatch(resource.data.batchId);
+      allow create: if collection == 'roomChats'
+        && request.resource.data.batchId is string
+        && canReadBatch(request.resource.data.batchId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 2000;
+      allow update, delete: if collection == 'roomChats'
+        && approved()
+        && (admin() || resource.data.uid == request.auth.uid);
+      allow create, update: if collection == 'roomBoards'
+        && request.resource.data.batchId is string
+        && staffForBatch(request.resource.data.batchId);
+      allow delete: if collection == 'roomBoards'
+        && resource.data.batchId is string
+        && staffForBatch(resource.data.batchId);
+      allow create: if collection == 'roomAttachments'
+        && request.resource.data.batchId is string
+        && staffForBatch(request.resource.data.batchId);
     }
   }
 }
