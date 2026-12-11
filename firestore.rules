@@ -42,15 +42,27 @@ service cloud.firestore {
           && userDoc(uid).batchIds.hasAny(userDoc(request.auth.uid).batchIds))
       );
       allow list: if admin();
-      // New sign-ups can create only a pending student profile. They cannot self-approve
-      // or choose a privileged role.
-      allow create: if signedIn() && request.auth.uid == uid
+      // Self sign-up: a user can create only their own pending student profile.
+      // Admin-created accounts: only an already-approved admin may create another profile.
+      allow create: if (
+        signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name','email','role','approved','status','createdAt','batchIds'])
         && request.resource.data.role == 'student'
         && request.resource.data.approved == false
         && request.resource.data.status == 'pending'
         && request.resource.data.batchIds is list
-        && request.resource.data.batchIds.size() == 0;
+        && request.resource.data.batchIds.size() == 0
+      ) || (
+        admin()
+        && request.resource.data.keys().hasOnly(['name','email','contact','role','approved','status','createdBy','createdAt','batchIds'])
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.role in ['student','teacher','admin']
+        && request.resource.data.approved == true
+        && request.resource.data.status == 'approved'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.batchIds is list
+      );
       allow update, delete: if admin();
     }
 
