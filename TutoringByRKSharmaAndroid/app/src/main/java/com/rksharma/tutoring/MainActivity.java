@@ -442,7 +442,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void getMyAttendance(String cb){
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
             firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(ud->{Map<String,Object> p=ud.getData();if(p==null||!Boolean.TRUE.equals(p.get("approved"))||!"approved".equals(p.get("status"))||!"student".equals(p.get("role"))){respond(cb,error("Approved student account required."));return;}
-                firestore.collectionGroup("students").whereEqualTo("studentId",u.getUid()).get().addOnSuccessListener(s->{try{org.json.JSONArray items=new org.json.JSONArray();for(com.google.firebase.firestore.DocumentSnapshot d:s.getDocuments()){JSONObject item=new JSONObject();item.put("batchId",d.getString("batchId"));item.put("date",d.getString("date"));item.put("status",d.getString("status"));items.put(item);}JSONObject out=new JSONObject();out.put("success",true);out.put("items",items);respond(cb,out.toString());}catch(Exception e){respond(cb,error("Could not format your attendance history."));}}).addOnFailureListener(e->respond(cb,error(message(e))));
+                firestore.collection("users").document(u.getUid()).collection("attendance").get().addOnSuccessListener(s->{try{org.json.JSONArray items=new org.json.JSONArray();for(com.google.firebase.firestore.DocumentSnapshot d:s.getDocuments()){JSONObject item=new JSONObject();item.put("batchId",d.getString("batchId"));item.put("date",d.getString("date"));item.put("status",d.getString("status"));items.put(item);}JSONObject out=new JSONObject();out.put("success",true);out.put("items",items);respond(cb,out.toString());}catch(Exception e){respond(cb,error("Could not format your attendance history."));}}).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
         @JavascriptInterface public void setAttendance(String batchId,String date,String studentUid,String status,String cb){
@@ -453,9 +453,10 @@ public class MainActivity extends Activity {
                     if(!"admin".equals(p.get("role"))&&(!"teacher".equals(p.get("role"))||tids==null||!tids.contains(u.getUid()))){respond(cb,error("Only Admin or the assigned Teacher can mark attendance."));return;}
                     if(sids==null||!sids.contains(studentUid)){respond(cb,error("Student is not assigned to this batch."));return;}
                     com.google.firebase.firestore.DocumentReference ref=firestore.collection("attendance").document(batchId+"_"+date).collection("students").document(studentUid);
-                    if(status.isEmpty()){ref.delete().addOnSuccessListener(v->respond(cb,success("Attendance mark cleared."))).addOnFailureListener(e->respond(cb,error(message(e))));return;}
+                    com.google.firebase.firestore.DocumentReference personal=firestore.collection("users").document(studentUid).collection("attendance").document(batchId+"_"+date);
+                    if(status.isEmpty()){com.google.firebase.firestore.WriteBatch writes=firestore.batch();writes.delete(ref);writes.delete(personal);writes.commit().addOnSuccessListener(v->respond(cb,success("Attendance mark cleared."))).addOnFailureListener(e->respond(cb,error(message(e))));return;}
                     Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("date",date);data.put("studentId",studentUid);data.put("status",status);data.put("markedBy",u.getUid());data.put("updatedAt",com.google.firebase.Timestamp.now());
-                    ref.set(data).addOnSuccessListener(v->respond(cb,success("Attendance saved to Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    com.google.firebase.firestore.WriteBatch writes=firestore.batch();writes.set(ref,data);writes.set(personal,data);writes.commit().addOnSuccessListener(v->respond(cb,success("Attendance saved to Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
