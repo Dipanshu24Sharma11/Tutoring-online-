@@ -262,6 +262,7 @@ public class MainActivity extends Activity {
                         Map<String,Object> profile = new HashMap<>();
                         profile.put("name", cleanName);
                         profile.put("email", cleanEmail);
+                        if (contact != null && !contact.trim().isEmpty()) profile.put("contact", contact.trim());
                         profile.put("role", role);
                         profile.put("approved", true);
                         profile.put("status", "approved");
