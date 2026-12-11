@@ -465,13 +465,29 @@ public class MainActivity extends Activity {
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
+        private void checkBatchContentBeforeDelete(String batchId,String cb,int index,String[] collections) {
+            if(index>=collections.length){
+                firestore.collection("batches").document(batchId).delete()
+                    .addOnSuccessListener(v->respond(cb,success("Empty batch deleted from Firebase.")))
+                    .addOnFailureListener(e->respond(cb,error(message(e))));
+                return;
+            }
+            firestore.collection(collections[index]).whereEqualTo("batchId",batchId).limit(1).get()
+                .addOnSuccessListener(snapshot->{
+                    if(!snapshot.isEmpty()){respond(cb,error("This batch still has "+collections[index]+" data. Archive it instead of deleting it."));return;}
+                    checkBatchContentBeforeDelete(batchId,cb,index+1,collections);
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
         @JavascriptInterface public void deleteBatch(String batchId,String cb){
             requireAdmin(cb,adminData->firestore.collection("batches").document(batchId).get().addOnSuccessListener(b->{
                 if(!b.exists()){respond(cb,error("Batch not found."));return;}
                 java.util.List<String> teachers=(java.util.List<String>)b.get("teacherIds");
                 java.util.List<String> students=(java.util.List<String>)b.get("studentIds");
-                if((teachers!=null&&!teachers.isEmpty())||(students!=null&&!students.isEmpty())){respond(cb,error("Remove all teacher and student assignments before deleting this batch."));return;}
-                b.getReference().delete().addOnSuccessListener(v->respond(cb,success("Batch deleted from Firebase."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                if((teachers!=null&&!teachers.isEmpty())||(students!=null&&!students.isEmpty())){
+                    respond(cb,error("Remove all teacher and student assignments before deleting this batch."));return;
+                }
+                String[] collections={"assignments","tests","notices","materials","classes","meetings","recordings","attendance","submissions","roomChats","roomBoards","roomAttachments"};
+                checkBatchContentBeforeDelete(batchId,cb,0,collections);
             }).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
         @JavascriptInterface public void changePassword(String oldPassword,String newPassword,String cb){
