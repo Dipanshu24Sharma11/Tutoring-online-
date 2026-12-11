@@ -52,8 +52,12 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.startsWith("file:") || url.startsWith("https://") || url.startsWith("http://")) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+                // Keep the JavaScript bridge restricted to the bundled local app.
+                // Open every external URL in the system browser instead of this WebView.
+                if (url.startsWith("file:///android_asset/")) return false;
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+                }
                 return true;
             }
         });
