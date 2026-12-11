@@ -621,13 +621,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
     }
 
-    @Override protected void onDestroy() {
-        for(ListenerRegistration listener:roomChatListeners.values())listener.remove();
-        roomChatListeners.clear();
-        if(webView!=null)webView.destroy();
-        super.onDestroy();
-    }
-
     private String message(Exception e) {
         String m = e.getLocalizedMessage();
         return m == null ? "Firebase request failed." : m;
@@ -669,5 +662,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle outState) { super.onSaveInstanceState(outState); webView.saveState(outState); }
     @Override public void onBackPressed() { if (webView != null && webView.canGoBack()) webView.goBack(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { if (webView != null) webView.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        for(ListenerRegistration listener:roomChatListeners.values()) listener.remove();
+        roomChatListeners.clear();
+        if (webView != null) webView.destroy();
+        super.onDestroy();
+    }
 }
