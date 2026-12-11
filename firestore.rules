@@ -31,7 +31,16 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || admin());
+      allow get: if signedIn() && (
+        request.auth.uid == uid
+        || admin()
+        || (approved()
+          && userDoc(request.auth.uid).role == 'teacher'
+          && userDoc(uid).role == 'student'
+          && userDoc(uid).batchIds is list
+          && userDoc(request.auth.uid).batchIds is list
+          && userDoc(uid).batchIds.hasAny(userDoc(request.auth.uid).batchIds))
+      );
       allow list: if admin();
       // New sign-ups can create only a pending student profile. They cannot self-approve
       // or choose a privileged role.
