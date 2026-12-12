@@ -2,6 +2,9 @@ package com.rksharma.tutoring;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -26,6 +29,7 @@ import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.StorageMetadata;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.android.gms.tasks.Tasks;
 import android.util.Log;
 import android.util.Base64;
 import com.google.firebase.firestore.FieldValue;
@@ -47,6 +51,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { NotificationChannel channel = new NotificationChannel("batch_chat", "Batch chat", NotificationManager.IMPORTANCE_DEFAULT); channel.setDescription("New messages from your coaching batch"); getSystemService(NotificationManager.class).createNotificationChannel(channel); }
         auth = FirebaseAuth.getInstance();
         firestore = FirebaseFirestore.getInstance();
         webView = new WebView(this);
@@ -647,7 +652,12 @@ public class MainActivity extends Activity {
             String role=String.valueOf(profile.get("role"));
             if("admin".equals(role))return true;
             java.util.List<String> ids=(java.util.List<String>)profile.get("batchIds");
-            return ids!=null&&ids.contains(batchId);
+            if(ids!=null&&ids.contains(batchId))return true;
+            if("teacher".equals(role)) {
+                try { com.google.firebase.firestore.DocumentSnapshot batch=Tasks.await(firestore.collection("batches").document(batchId).get()); java.util.List<String> teachers=(java.util.List<String>)batch.get("teacherIds"); return teachers!=null&&teachers.contains(uid); }
+                catch(Exception ignored) { return false; }
+            }
+            return false;
         }
         @JavascriptInterface public void sendBatchChatMessage(String batchId,String messageText,String cb) {
             String clean=messageText==null?"":messageText.trim();
@@ -729,7 +739,7 @@ public class MainActivity extends Activity {
         private void pushBatchChatUpdate(String batchId,String payload) {
             runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchChatUpdate&&window.onBatchChatUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
         }
-        @JavascriptInterface public void signOut() { for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet()))writeBatchPresence(batchId,false);runOnUiThread(() -> auth.signOut()); }
+        @JavascriptInterface public void signOut() { com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser(); if(u!=null){for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet())){Map<String,Object> off=new HashMap<>();off.put("batchId",batchId);off.put("uid",u.getUid());off.put("name","Member");off.put("online",false);off.put("lastSeen",FieldValue.serverTimestamp());firestore.collection("batchPresence").document(presenceDocId(batchId,u.getUid())).set(off);}} runOnUiThread(() -> auth.signOut()); }
     }
 
     private String message(Exception e) {
