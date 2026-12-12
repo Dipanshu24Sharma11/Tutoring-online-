@@ -17,6 +17,10 @@ on:
       - main
     paths:
       - 'TutoringByRKSharmaAndroid/**'
+      - 'functions/**'
+      - 'firebase.json'
+      - 'firestore.rules'
+      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
 
 permissions:
