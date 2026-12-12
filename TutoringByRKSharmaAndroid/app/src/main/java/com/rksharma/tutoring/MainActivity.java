@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private FirebaseAuth auth;
     private FirebaseFirestore firestore;
     private final Map<String, ListenerRegistration> roomChatListeners = new HashMap<>();
+    private final Map<String, ListenerRegistration> batchChatListeners = new HashMap<>();
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -637,7 +638,6 @@ public class MainActivity extends Activity {
                 .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
 
-        private final Map<String, ListenerRegistration> batchChatListeners = new HashMap<>();
         private boolean canAccessBatchChat(Map<String,Object> profile,String batchId,String uid) {
             if(profile==null||!Boolean.TRUE.equals(profile.get("approved"))||!"approved".equals(profile.get("status")))return false;
             String role=String.valueOf(profile.get("role"));
