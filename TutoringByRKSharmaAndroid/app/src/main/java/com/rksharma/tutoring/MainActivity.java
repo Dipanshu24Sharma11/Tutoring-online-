@@ -637,6 +637,43 @@ public class MainActivity extends Activity {
                 .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
 
+        private final Map<String, ListenerRegistration> batchChatListeners = new HashMap<>();
+        private boolean canAccessBatchChat(Map<String,Object> profile,String batchId,String uid) {
+            if(profile==null||!Boolean.TRUE.equals(profile.get("approved"))||!"approved".equals(profile.get("status")))return false;
+            String role=String.valueOf(profile.get("role"));
+            if("admin".equals(role))return true;
+            java.util.List<String> ids=(java.util.List<String>)profile.get("batchIds");
+            return ids!=null&&ids.contains(batchId);
+        }
+        @JavascriptInterface public void sendBatchChatMessage(String batchId,String messageText,String cb) {
+            String clean=messageText==null?"":messageText.trim();
+            if(batchId==null||batchId.isEmpty()||clean.isEmpty()||clean.length()>2000){respond(cb,error("Choose a batch and enter a message of up to 2000 characters."));return;}
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
+                Map<String,Object> p=doc.getData();if(!canAccessBatchChat(p,batchId,u.getUid())){respond(cb,error("You are not an approved member of this batch."));return;}
+                Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("text",clean);data.put("createdAt",FieldValue.serverTimestamp());
+                firestore.collection("batchChats").add(data).addOnSuccessListener(ref->respond(cb,success("Message sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void startBatchChatListener(String batchId,String cb) {
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
+                Map<String,Object> p=doc.getData();if(!canAccessBatchChat(p,batchId,u.getUid())){respond(cb,error("You are not an approved member of this batch."));return;}
+                ListenerRegistration old=batchChatListeners.remove(batchId);if(old!=null)old.remove();
+                ListenerRegistration listener=firestore.collection("batchChats").whereEqualTo("batchId",batchId).addSnapshotListener((snapshot,e)->{
+                    if(e!=null){pushBatchChatUpdate(batchId,error(message(e)));return;}
+                    if(snapshot==null)return;org.json.JSONArray items=new org.json.JSONArray();appendItems(items,snapshot);
+                    try{JSONObject out=new JSONObject();out.put("success",true);out.put("items",items);pushBatchChatUpdate(batchId,out.toString());}catch(Exception ignored){}
+                });
+                batchChatListeners.put(batchId,listener);respond(cb,success("Batch chat connected."));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void stopBatchChatListener(String batchId) {
+            ListenerRegistration old=batchChatListeners.remove(batchId);if(old!=null)old.remove();
+        }
+        private void pushBatchChatUpdate(String batchId,String payload) {
+            runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchChatUpdate&&window.onBatchChatUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
+        }
         @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
     }
 
@@ -683,6 +720,8 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { if (webView != null && webView.canGoBack()) webView.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() {
         for(ListenerRegistration listener:roomChatListeners.values()) listener.remove();
+        for(ListenerRegistration listener:batchChatListeners.values()) listener.remove();
+        batchChatListeners.clear();
         roomChatListeners.clear();
         if (webView != null) webView.destroy();
         super.onDestroy();
