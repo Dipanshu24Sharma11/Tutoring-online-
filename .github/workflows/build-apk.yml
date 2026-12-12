@@ -7,6 +7,10 @@ on:
       - main
     paths:
       - 'TutoringByRKSharmaAndroid/**'
+      - 'functions/**'
+      - 'firebase.json'
+      - 'firestore.rules'
+      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
   pull_request:
     branches:
@@ -62,6 +66,9 @@ jobs:
           Path('/tmp/tutoring-app.js').write_text(scripts[-1], encoding='utf-8')
           PY
           node --check /tmp/tutoring-app.js
+
+      - name: Validate Firebase Cloud Function JavaScript
+        run: node --check functions/index.js
 
       - name: Build Debug APK
         working-directory: TutoringByRKSharmaAndroid
