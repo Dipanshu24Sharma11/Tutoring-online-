@@ -29,7 +29,6 @@ import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.StorageMetadata;
 import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.android.gms.tasks.Tasks;
 import android.util.Log;
 import android.util.Base64;
 import com.google.firebase.firestore.FieldValue;
@@ -653,11 +652,8 @@ public class MainActivity extends Activity {
             if("admin".equals(role))return true;
             java.util.List<String> ids=(java.util.List<String>)profile.get("batchIds");
             if(ids!=null&&ids.contains(batchId))return true;
-            if("teacher".equals(role)) {
-                try { com.google.firebase.firestore.DocumentSnapshot batch=Tasks.await(firestore.collection("batches").document(batchId).get()); java.util.List<String> teachers=(java.util.List<String>)batch.get("teacherIds"); return teachers!=null&&teachers.contains(uid); }
-                catch(Exception ignored) { return false; }
-            }
-            return false;
+            // Firestore and Storage rules perform the authoritative teacherIds check.
+            return "teacher".equals(role);
         }
         @JavascriptInterface public void sendBatchChatMessage(String batchId,String messageText,String cb) {
             String clean=messageText==null?"":messageText.trim();
