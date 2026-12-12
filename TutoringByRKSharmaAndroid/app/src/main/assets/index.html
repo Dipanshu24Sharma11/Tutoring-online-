@@ -191,12 +191,12 @@ window.onBatchChatUpdate=(batchId,payload)=>{
  let r;try{r=JSON.parse(payload)}catch(e){r={success:false,message:'Invalid chat response.'}}
  if(!r.success){$('communityMessages').innerHTML='<div class="empty error">'+esc(r.message||'Unable to load messages.')+'</div>';return}
  const items=(r.items||[]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));lastCommunitySnapshot=items;
- $('communityMessages').innerHTML=items.map(m=>'<div class="community-message '+(m.uid===me.id?'mine':'')+'"><div class="row"><b>'+esc(m.name||'Member')+'</b><small>'+esc(m.createdAt||'')+'</small></div><div>'+esc(m.text||'')+'</div>'+(m.storagePath?'<p><button type="button" class="community-download" data-path="'+esc(m.storagePath)+'" data-name="'+esc(m.fileName||'attachment')+'" data-type="'+esc(m.fileType||'application/octet-stream')+'">'+(String(m.fileType||'').startsWith('image/')?'🖼️':'📄')+' '+esc(m.fileName||'Attachment')+' · Download / open</button></p>':'')+'</div>').join('')||'<div class="empty">No messages yet. Start the conversation!</div>';
+ $('communityMessages').innerHTML=items.map(m=>'<div class="community-message '+(m.uid===me.id?'mine':'')+'"><div class="row"><b>'+esc(m.name||'Member')+'</b><small>'+esc(m.createdAt||'')+'</small></div><div>'+esc(m.text||'')+'</div></div>').join('')||'<div class="empty">No messages yet. Start the conversation!</div>';
  if(!$('community').classList.contains('hidden'))localStorage.setItem('batchRead:'+activeCommunityBatch,String(Date.now()));updateCommunityUnread();$('communityMessages').scrollTop=$('communityMessages').scrollHeight;
 };
 $('communityBatch')?.addEventListener('change',e=>openCommunityBatch(e.target.value));
 let communityPresenceTimer=null,communityUnread=0,lastCommunitySnapshot=[];
-$('communityFile')?.addEventListener('change',e=>{$('communityFileName').textContent=e.target.files?.[0]?.name||'Max 10 MB'});
+
 function updateCommunityUnread(){const last=Number(localStorage.getItem('batchRead:'+activeCommunityBatch)||0);communityUnread=lastCommunitySnapshot.filter(m=>m.uid!==me.id&&new Date(m.createdAt).getTime()>last).length;const badge=document.getElementById('communityUnread');if(badge)badge.textContent=communityUnread?(' · '+communityUnread+' unread'):''}
 $('communityForm')?.addEventListener('submit',e=>{e.preventDefault();const text=$('communityText').value.trim();if(!text||!activeCommunityBatch)return;const send=$('communityForm').querySelector('button');send.disabled=true;callNativeAuth('sendBatchChatMessage',[activeCommunityBatch,text],r=>{send.disabled=false;if(r.success){$('communityText').value='';$('communityMsg').textContent='Message sent.'}else $('communityMsg').textContent=r.message||'Message could not be sent.'})});
 function stat(label,n){return `<div class="stat"><small>${label}</small><strong>${n}</strong></div>`}
