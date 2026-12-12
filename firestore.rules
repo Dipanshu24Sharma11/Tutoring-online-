@@ -141,7 +141,22 @@ service cloud.firestore {
         && request.resource.data.batchId == resource.data.batchId;
       allow delete: if collection == 'submissions' && admin();
 
-      // Shared classroom collaboration data.
+
+      // Batch community chat: approved members of the same assigned batch only.
+      allow read: if collection == 'batchChats' && approved()
+        && resource.data.batchId is string && canReadBatch(resource.data.batchId);
+      allow create: if collection == 'batchChats' && approved()
+        && request.resource.data.keys().hasOnly(['batchId','uid','name','text','createdAt'])
+        && request.resource.data.batchId is string
+        && canReadBatch(request.resource.data.batchId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000;
+      allow update, delete: if collection == 'batchChats' && approved()
+        && (admin() || resource.data.uid == request.auth.uid)
+        && canReadBatch(resource.data.batchId);
+\n      // Shared classroom collaboration data.
       allow read: if collection in ['roomChats','roomBoards','roomAttachments']
         && resource.data.batchId is string
         && canReadBatch(resource.data.batchId)
