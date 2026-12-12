@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
@@ -46,6 +47,7 @@ public class BatchMessagingService extends FirebaseMessagingService {
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setContentIntent(pending).build();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), notification);
     }
 }
