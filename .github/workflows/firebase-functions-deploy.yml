@@ -1,52 +1,13 @@
-name: Deploy Firebase Cloud Functions
-
-on:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: firebase-functions-deploy
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Check Firebase credentials secret
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::error::Add the Firebase service-account JSON as the FIREBASE_SERVICE_ACCOUNT repository secret."
-            exit 1
-          fi
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          project_id: tutoring-by-r-k-sharma
-
-      - name: Set up Google Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-        with:
-          project_id: tutoring-by-r-k-sharma
-
-      - name: Install Firebase Functions dependencies
-        run: npm --prefix functions install
-
-      - name: Install Firebase CLI
-        run: npm install --global firebase-tools
-
-      - name: Deploy Cloud Functions
-        run: firebase deploy --only functions --project tutoring-by-r-k-sharma --non-interactive
+{
+  "type": "service_account",
+  "project_id": "tutoring-by-r-k-sharma",
+  "private_key_id": "5b5bbd4eb3410ab392e025541e46510842244afb",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCb7i07CYB1+iCI\nCM2X3Vf7BhRFWVJrB0+LUpE630gsety4DwPNTXwQh58JfRnemn+DTleWavH906fD\nMqPuQOBBEFKB7uT1b5cVhlOD0jhR9iN1kgbJUCv3AUUK2fRKn1FNWLCFu5XdUkfp\nwmIz+GmGObnTmqm5y+8Ds2x5kNRf27CMhzChSIO/ENmfnNEiM3UB46mPlLokX3i1\n5yGi/SutISKjtYbNoCCmsd7oC0SyZwPiFxKm6gXBfIxnk7HIL3qU2TDXvhaDjB7T\nxehG8wDMhnUxBazEQuzxhFnjY1THV9W2+a2qDU4uiPjKFgqW3Bfr+Jw8HLgO1lHj\n725NJDK/AgMBAAECggEADpy/zVgDG0sw0D6u8YvTClmT/bm0oQYC3MYEiRVSgKSU\n2YTCsPMRbMUg0LVR/svQpj/pslVcTxKOFptAxHt86Gv8p2N5PkzSRjiby+8fywJ7\naTGhhC0IqbGLREyPeYy7hDmK9UVScnaa+Zt3M3KUhPkU4nEMdbZYNCsUv8GkPUVG\nL+Iw4Ner262Wgd4XWYZCdtKzhxeEm8t0B6H4GsfKNkyltHULiOm/cFVmPMrqLVsM\naCjErNi5jQCmVGPxqstka+apc7crp+TSm9fEN9JWyT+grVr6gh9a0LTjTB5IN4z6\nZ3DAvoua+Gi1GJMnfZ0PjUOx3SLJkO4OilF+RWbatQKBgQDJ4ntTSCJhM5H3fa+6\n80wMLOMiknf4NbTKt8L/QA4+XFu+iXIKJ5YrU40mlakNHzUIavHdfB2feRs1HpBH\nELBfih7U/P0d9L3XklFbuxMMiUJktkgUtl3RxKo2/WDMlwsjytsUi2igO4QeLj9X\nqu/XnUmEmBXgYOjxj/aS4FJa+wKBgQDFukQwbBzqHI6Rygg2sQ53sFWcHC+Bv0/B\nDzXsX/ppQhAGf2YFqhddonlgYdeJc4GboEef2gUNR1nC88z0bfbP38T+h6xXyAnN\nbap8LpBK0K5hrgvxq3xQ7HaYfNwQmvW5WG2KCeQfDqXV/a44rFUUIUe7gZGj+47R\ndmwWeWx8DQKBgDQjDlBit6Y8qDyvM9vnC0O1r+70vpDWZdtYe75pr4QBXBwn6NCg\nipKj4DcPvXnLDmofHFljvU66+wDL5NzFfZce13mP4FqFIyXx/prfBDtfk0rpHFJl\nCnOrA35yDzam51SWBeAXZKzE0gjtTqR4W7pmP19D25p3zJDd6gLidcJTAoGBAKro\nvlg8myGhXXqW71KW6LJ8MQOnOUklXIK76xhOPd0NxVxYco8i3t+IuPGeoPemZ7ll\naYO6p/M6YVQp+FavVk+IVHbOPyIBPrfauypr9T019AVqs9hJKkOooTpdcrrHtu5m\niQhwVEakGqRFinpiO4gS3DYvYPwlTOWxPuyOOD9hAoGBAKr/UKLK5jTxLC1MttbZ\nzgu9OAH1Cin3rbLS74kYow1S6ELErYJ/8ooLEpe251ZRru5eKZWp6jqnTq4sbFTf\n6svjR3omo5mhmRPhrhbljwG2phCw1sbY9UQweIy2/d+4j4clank+HFhuUdI+FQsx\nKSFSqSB8hivI84DYBr280k7b\n-----END PRIVATE KEY-----\n",
+  "client_email": "firebase-adminsdk-fbsvc@tutoring-by-r-k-sharma.iam.gserviceaccount.com",
+  "client_id": "100838859654080268787",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-fbsvc%40tutoring-by-r-k-sharma.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
