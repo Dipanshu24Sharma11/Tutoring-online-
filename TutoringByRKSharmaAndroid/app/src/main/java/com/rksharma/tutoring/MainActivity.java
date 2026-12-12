@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
         private void pushBatchChatUpdate(String batchId,String payload) {
             runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchChatUpdate&&window.onBatchChatUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
         }
-        @JavascriptInterface public void signOut() { com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser(); if(u!=null){for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet())){Map<String,Object> off=new HashMap<>();off.put("batchId",batchId);off.put("uid",u.getUid());off.put("name","Member");off.put("online",false);off.put("lastSeen",FieldValue.serverTimestamp());firestore.collection("batchPresence").document(presenceDocId(batchId,u.getUid())).set(off);}} runOnUiThread(() -> auth.signOut()); }
+        @JavascriptInterface public void signOut() { com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser(); if(u!=null){for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet())){Map<String,Object> off=new HashMap<>();off.put("batchId",batchId);off.put("uid",u.getUid());off.put("name","Member");off.put("online",false);off.put("lastSeen",FieldValue.serverTimestamp());firestore.collection("batchPresence").document(presenceDocId(batchId,u.getUid())).set(off);}firestore.collection("deviceTokens").document(u.getUid()).delete();} runOnUiThread(() -> auth.signOut()); }
     }
 
     private String message(Exception e) {
