@@ -192,7 +192,7 @@ window.onBatchChatUpdate=(batchId,payload)=>{
  if(!r.success){$('communityMessages').innerHTML='<div class="empty error">'+esc(r.message||'Unable to load messages.')+'</div>';return}
  const items=(r.items||[]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));lastCommunitySnapshot=items;
  $('communityMessages').innerHTML=items.map(m=>'<div class="community-message '+(m.uid===me.id?'mine':'')+'"><div class="row"><b>'+esc(m.name||'Member')+'</b><small>'+esc(m.createdAt||'')+'</small></div><div>'+esc(m.text||'')+'</div>'+(m.fileUrl?(String(m.fileType||'').startsWith('image/')?'<a href="'+esc(m.fileUrl)+'" target="_blank" rel="noopener"><img src="'+esc(m.fileUrl)+'" alt="Shared image"></a>':'<p><a href="'+esc(m.fileUrl)+'" target="_blank" rel="noopener">📄 '+esc(m.fileName||'Open PDF')+' · Open / download</a></p>'):'')+'</div>').join('')||'<div class="empty">No messages yet. Start the conversation!</div>';
- updateCommunityUnread();$('communityMessages').scrollTop=$('communityMessages').scrollHeight;
+ if(!$('community').classList.contains('hidden'))localStorage.setItem('batchRead:'+activeCommunityBatch,String(Date.now()));updateCommunityUnread();$('communityMessages').scrollTop=$('communityMessages').scrollHeight;
 };
 $('communityBatch')?.addEventListener('change',e=>openCommunityBatch(e.target.value));
 let communityPresenceTimer=null,communityUnread=0,lastCommunitySnapshot=[];
