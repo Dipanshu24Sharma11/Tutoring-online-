@@ -29,6 +29,14 @@ service cloud.firestore {
     function staffForBatch(batchId) {
       return admin() || assignedTeacher(batchId);
     }
+    function meetingOpen(meetingId) {
+      return exists(/databases/$(database)/documents/meetings/$(meetingId))
+        && get(/databases/$(database)/documents/meetings/$(meetingId)).data.startAt is timestamp
+        && get(/databases/$(database)/documents/meetings/$(meetingId)).data.expiresAt is timestamp
+        && request.time >= get(/databases/$(database)/documents/meetings/$(meetingId)).data.startAt
+        && request.time < get(/databases/$(database)/documents/meetings/$(meetingId)).data.expiresAt
+        && get(/databases/$(database)/documents/meetings/$(meetingId)).data.status != 'ended';
+    }
 
     match /users/{uid} {
       allow get: if signedIn() && (
@@ -136,25 +144,31 @@ service cloud.firestore {
       // Shared classroom collaboration data.
       allow read: if collection in ['roomChats','roomBoards','roomAttachments']
         && resource.data.batchId is string
-        && canReadBatch(resource.data.batchId);
+        && canReadBatch(resource.data.batchId)
+        && meetingOpen(resource.data.meetingId);
       allow create: if collection == 'roomChats'
         && request.resource.data.batchId is string
         && canReadBatch(request.resource.data.batchId)
+        && meetingOpen(request.resource.data.meetingId)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 2000;
       allow update, delete: if collection == 'roomChats'
         && approved()
-        && (admin() || resource.data.uid == request.auth.uid);
+        && (admin() || resource.data.uid == request.auth.uid)
+        && meetingOpen(resource.data.meetingId);
       allow create, update: if collection == 'roomBoards'
         && request.resource.data.batchId is string
-        && staffForBatch(request.resource.data.batchId);
+        && staffForBatch(request.resource.data.batchId)
+        && meetingOpen(request.resource.data.meetingId);
       allow delete: if collection == 'roomBoards'
         && resource.data.batchId is string
-        && staffForBatch(resource.data.batchId);
+        && staffForBatch(resource.data.batchId)
+        && meetingOpen(resource.data.meetingId);
       allow create: if collection == 'roomAttachments'
         && request.resource.data.batchId is string
-        && staffForBatch(request.resource.data.batchId);
+        && staffForBatch(request.resource.data.batchId)
+        && meetingOpen(request.resource.data.meetingId);
     }
   }
 }
