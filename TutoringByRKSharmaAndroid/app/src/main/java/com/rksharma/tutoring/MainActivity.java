@@ -24,6 +24,9 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
+import com.google.firebase.storage.StorageMetadata;
+import com.google.firebase.messaging.FirebaseMessaging;
+import android.util.Log;
 import android.util.Base64;
 import com.google.firebase.firestore.FieldValue;
 import org.json.JSONObject;
@@ -40,6 +43,7 @@ public class MainActivity extends Activity {
     private FirebaseFirestore firestore;
     private final Map<String, ListenerRegistration> roomChatListeners = new HashMap<>();
     private final Map<String, ListenerRegistration> batchChatListeners = new HashMap<>();
+    private final Map<String, ListenerRegistration> batchPresenceListeners = new HashMap<>();
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -655,6 +659,48 @@ public class MainActivity extends Activity {
                 firestore.collection("batchChats").add(data).addOnSuccessListener(ref->respond(cb,success("Message sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
+        private String presenceDocId(String batchId,String uid){return batchId+"_"+uid;}
+        private void writeBatchPresence(String batchId,boolean online){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null)return;
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
+                Map<String,Object> p=doc.getData();if(!canAccessBatchChat(p,batchId,u.getUid()))return;
+                Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("online",online);data.put("lastSeen",FieldValue.serverTimestamp());
+                firestore.collection("batchPresence").document(presenceDocId(batchId,u.getUid())).set(data);
+            });
+        }
+        @JavascriptInterface public void updateBatchPresence(String batchId,String cb){
+            if(batchId==null||batchId.isEmpty()){respond(cb,error("Select a batch."));return;}
+            writeBatchPresence(batchId,true);respond(cb,success("Presence updated."));
+        }
+        private void pushBatchPresenceUpdate(String batchId,String payload){
+            runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchPresenceUpdate&&window.onBatchPresenceUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
+        }
+        @JavascriptInterface public void savePushToken(String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token->{
+                Map<String,Object> data=new HashMap<>();data.put("token",token);data.put("updatedAt",FieldValue.serverTimestamp());data.put("platform","android");
+                firestore.collection("deviceTokens").document(u.getUid()).set(data).addOnSuccessListener(v->respond(cb,success("Push notifications enabled."))).addOnFailureListener(e->respond(cb,error(message(e))));
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void sendBatchChatAttachment(String batchId,String fileName,String mimeType,String base64,String messageText,String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
+            if(u==null){respond(cb,error("Sign in again."));return;}
+            if(batchId==null||fileName==null||base64==null||base64.length()>14*1024*1024){respond(cb,error("Invalid attachment."));return;}
+            if(!("image/jpeg".equals(mimeType)||"image/png".equals(mimeType)||"image/webp".equals(mimeType)||"application/pdf".equals(mimeType))){respond(cb,error("Only JPG, PNG, WEBP or PDF files are allowed."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
+                Map<String,Object> p=doc.getData();if(!canAccessBatchChat(p,batchId,u.getUid())){respond(cb,error("You are not an approved member of this batch."));return;}
+                try{
+                    byte[] bytes=Base64.decode(base64,Base64.DEFAULT);if(bytes.length==0||bytes.length>10*1024*1024){respond(cb,error("Attachment must be under 10 MB."));return;}
+                    String safeName=fileName.replaceAll("[^A-Za-z0-9._-]","_");String objectName=java.util.UUID.randomUUID().toString()+"_"+safeName;
+                    StorageReference ref=FirebaseStorage.getInstance().getReference().child("batchChats/"+batchId+"/"+u.getUid()+"/"+objectName);
+                    StorageMetadata metadata=new StorageMetadata.Builder().setContentType(mimeType).build();
+                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
+                        Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("text",messageText==null?"":messageText.trim());data.put("fileName",safeName);data.put("fileType",mimeType);data.put("fileUrl",uri.toString());data.put("fileSize",bytes.length);data.put("createdAt",FieldValue.serverTimestamp());
+                        firestore.collection("batchChats").add(data).addOnSuccessListener(refDoc->respond(cb,success("Attachment sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
+                }catch(Exception e){respond(cb,error("Could not process attachment."));}
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
         @JavascriptInterface public void startBatchChatListener(String batchId,String cb) {
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
             firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
@@ -665,16 +711,25 @@ public class MainActivity extends Activity {
                     if(snapshot==null)return;org.json.JSONArray items=new org.json.JSONArray();appendItems(items,snapshot);
                     try{JSONObject out=new JSONObject();out.put("success",true);out.put("items",items);pushBatchChatUpdate(batchId,out.toString());}catch(Exception ignored){}
                 });
-                batchChatListeners.put(batchId,listener);respond(cb,success("Batch chat connected."));
+                batchChatListeners.put(batchId,listener);
+                writeBatchPresence(batchId,true);
+                ListenerRegistration oldPresence=batchPresenceListeners.remove(batchId);if(oldPresence!=null)oldPresence.remove();
+                ListenerRegistration presence=firestore.collection("batchPresence").whereEqualTo("batchId",batchId).addSnapshotListener((presenceSnap,presenceError)->{
+                    if(presenceError!=null){pushBatchPresenceUpdate(batchId,error(message(presenceError)));return;}
+                    if(presenceSnap==null)return;org.json.JSONArray presenceItems=new org.json.JSONArray();
+                    for(com.google.firebase.firestore.QueryDocumentSnapshot pd:presenceSnap){try{JSONObject item=new JSONObject();item.put("uid",pd.getString("uid"));item.put("name",pd.getString("name"));item.put("online",Boolean.TRUE.equals(pd.getBoolean("online")));Object seen=pd.get("lastSeen");item.put("lastSeen",seen instanceof com.google.firebase.Timestamp?((com.google.firebase.Timestamp)seen).toDate().toString():"");presenceItems.put(item);}catch(Exception ignored){}}
+                    try{JSONObject out=new JSONObject();out.put("success",true);out.put("items",presenceItems);pushBatchPresenceUpdate(batchId,out.toString());}catch(Exception ignored){}
+                });
+                batchPresenceListeners.put(batchId,presence);respond(cb,success("Batch chat connected."));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
         @JavascriptInterface public void stopBatchChatListener(String batchId) {
-            ListenerRegistration old=batchChatListeners.remove(batchId);if(old!=null)old.remove();
+            ListenerRegistration old=batchChatListeners.remove(batchId);if(old!=null)old.remove();ListenerRegistration presence=batchPresenceListeners.remove(batchId);if(presence!=null)presence.remove();writeBatchPresence(batchId,false);
         }
         private void pushBatchChatUpdate(String batchId,String payload) {
             runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchChatUpdate&&window.onBatchChatUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
         }
-        @JavascriptInterface public void signOut() { runOnUiThread(() -> auth.signOut()); }
+        @JavascriptInterface public void signOut() { for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet()))writeBatchPresence(batchId,false);runOnUiThread(() -> auth.signOut()); }
     }
 
     private String message(Exception e) {
@@ -721,6 +776,8 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         for(ListenerRegistration listener:roomChatListeners.values()) listener.remove();
         for(ListenerRegistration listener:batchChatListeners.values()) listener.remove();
+        for(ListenerRegistration listener:batchPresenceListeners.values()) listener.remove();
+        for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet()))writeBatchPresence(batchId,false);
         batchChatListeners.clear();
         roomChatListeners.clear();
         if (webView != null) webView.destroy();
