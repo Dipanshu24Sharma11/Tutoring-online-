@@ -156,7 +156,8 @@ service cloud.firestore {
       allow update, delete: if collection == 'batchChats' && approved()
         && (admin() || resource.data.uid == request.auth.uid)
         && canReadBatch(resource.data.batchId);
-\n      // Shared classroom collaboration data.
+
+      // Shared classroom collaboration data.
       allow read: if collection in ['roomChats','roomBoards','roomAttachments']
         && resource.data.batchId is string
         && canReadBatch(resource.data.batchId)
