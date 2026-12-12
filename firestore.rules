@@ -161,14 +161,14 @@ service cloud.firestore {
       allow read: if collection == 'batchChats' && approved()
         && resource.data.batchId is string && canReadBatch(resource.data.batchId);
       allow create: if collection == 'batchChats' && approved()
-        && request.resource.data.keys().hasOnly(['batchId','uid','name','text','createdAt','fileName','fileType','fileUrl','fileSize'])
+        && request.resource.data.keys().hasOnly(['batchId','uid','name','text','createdAt','fileName','fileType','storagePath','fileSize'])
         && request.resource.data.batchId is string
         && canReadBatch(request.resource.data.batchId)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 2000
-        && (request.resource.data.text.size() > 0 || (request.resource.data.fileUrl is string && request.resource.data.fileName is string && request.resource.data.fileType in ['image/jpeg','image/png','image/webp','application/pdf']))
-        && (!('fileUrl' in request.resource.data) || (request.resource.data.fileUrl is string && request.resource.data.fileName is string && request.resource.data.fileSize is int && request.resource.data.fileSize <= 10485760));
+        && (request.resource.data.text.size() > 0 || (request.resource.data.storagePath is string && request.resource.data.fileName is string && request.resource.data.fileType in ['image/jpeg','image/png','image/webp','application/pdf']))
+        && (!('storagePath' in request.resource.data) || (request.resource.data.storagePath.matches('batchChats/' + request.resource.data.batchId + '/' + request.auth.uid + '/.*') && request.resource.data.fileSize is int && request.resource.data.fileSize <= 10485760));
       allow update, delete: if collection == 'batchChats' && approved()
         && (admin() || resource.data.uid == request.auth.uid)
         && canReadBatch(resource.data.batchId);
