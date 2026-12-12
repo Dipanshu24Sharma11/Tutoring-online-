@@ -39,6 +39,14 @@ service firebase.storage {
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('(image/.*|application/pdf|text/.*|application/octet-stream|application/vnd\\..*)');
     }
+    match /batchChats/{batchId}/{uid}/{fileName} {
+      allow read: if canReadBatch(batchId);
+      allow write: if approved() && request.auth.uid == uid
+        && canReadBatch(batchId)
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('(image/jpeg|image/png|image/webp|application/pdf)');
+    }
     match /learningFiles/{batchId}/{collection}/{fileName} {
       allow read: if canReadBatch(batchId)
         && collection in ['assignments','tests','materials','recordings'];
