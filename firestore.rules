@@ -88,7 +88,8 @@ service cloud.firestore {
     match /deviceTokens/{uid} {
       allow read, create, update, delete: if approved() && request.auth.uid == uid;
     }
-\n    match /batches/{batchId} {
+
+    match /batches/{batchId} {
       allow read: if admin()
         || (approved() && request.auth.uid in resource.data.teacherIds)
         || (approved() && request.auth.uid in resource.data.studentIds);
