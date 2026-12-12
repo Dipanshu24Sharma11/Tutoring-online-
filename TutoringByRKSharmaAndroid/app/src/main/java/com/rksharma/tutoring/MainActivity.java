@@ -794,7 +794,6 @@ public class MainActivity extends Activity {
         for(ListenerRegistration listener:roomChatListeners.values()) listener.remove();
         for(ListenerRegistration listener:batchChatListeners.values()) listener.remove();
         for(ListenerRegistration listener:batchPresenceListeners.values()) listener.remove();
-        for(String batchId:new java.util.ArrayList<>(batchPresenceListeners.keySet()))writeBatchPresence(batchId,false);
         batchChatListeners.clear();
         roomChatListeners.clear();
         if (webView != null) webView.destroy();
