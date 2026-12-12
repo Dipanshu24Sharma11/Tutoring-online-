@@ -700,11 +700,22 @@ public class MainActivity extends Activity {
                     String safeName=fileName.replaceAll("[^A-Za-z0-9._-]","_");String objectName=java.util.UUID.randomUUID().toString()+"_"+safeName;
                     StorageReference ref=FirebaseStorage.getInstance().getReference().child("batchChats/"+batchId+"/"+u.getUid()+"/"+objectName);
                     StorageMetadata metadata=new StorageMetadata.Builder().setContentType(mimeType).build();
-                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
-                        Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("text",messageText==null?"":messageText.trim());data.put("fileName",safeName);data.put("fileType",mimeType);data.put("fileUrl",uri.toString());data.put("fileSize",bytes.length);data.put("createdAt",FieldValue.serverTimestamp());
+                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->{
+                        Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("text",messageText==null?"":messageText.trim());data.put("fileName",safeName);data.put("fileType",mimeType);data.put("storagePath",ref.getPath());data.put("fileSize",bytes.length);data.put("createdAt",FieldValue.serverTimestamp());
                         firestore.collection("batchChats").add(data).addOnSuccessListener(refDoc->respond(cb,success("Attachment sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
-                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
+                    }).addOnFailureListener(e->respond(cb,error(message(e))));
                 }catch(Exception e){respond(cb,error("Could not process attachment."));}
+            }).addOnFailureListener(e->respond(cb,error(message(e))));
+        }
+        @JavascriptInterface public void downloadBatchChatAttachment(String batchId,String storagePath,String cb){
+            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
+            if(batchId==null||storagePath==null||!storagePath.startsWith("batchChats/"+batchId+"/")){respond(cb,error("Invalid attachment path."));return;}
+            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
+                if(!canAccessBatchChat(doc.getData(),batchId,u.getUid())){respond(cb,error("You are not a member of this batch."));return;}
+                FirebaseStorage.getInstance().getReference().child(storagePath).getBytes(10L*1024*1024).addOnSuccessListener(bytes->{
+                    try{JSONObject out=new JSONObject();out.put("success",true);out.put("base64",Base64.encodeToString(bytes,Base64.NO_WRAP));respond(cb,out.toString());}
+                    catch(Exception e){respond(cb,error("Could not prepare the attachment."));}
+                }).addOnFailureListener(e->respond(cb,error(message(e))));
             }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
         @JavascriptInterface public void startBatchChatListener(String batchId,String cb) {
