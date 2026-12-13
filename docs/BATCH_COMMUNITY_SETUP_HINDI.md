@@ -1,25 +1,20 @@
 # Batch Community — setup (Hindi)
 
-इस ऐप के Batch Community में केवल text messages भेजे और पढ़े जाते हैं।
-फोटो, PDF और अन्य file attachments का विकल्प उपलब्ध नहीं है।
+Batch Community text-only hai. Messages aur online presence Cloud Firestore mein store hote hain. Chat mein photo, PDF ya doosre file attachments upload nahi hote.
 
 ## Firebase setup
+1. Firebase project `tutoring-by-r-k-sharma` select karein.
+2. Firestore Database → Rules mein repository ki root file `firestore.rules` deploy karein.
+3. App mein Firebase Authentication aur Cloud Firestore use hote hain.
+4. GitHub Actions ka latest successful APK build install karein.
 
-1. Firebase Console में सही project चुनें।
-2. Firestore Database → Rules में repository की root file `firestore.rules` का reviewed content publish करें।
-3. Firebase Storage के लिए कोई setup या rules deployment इस ऐप के वर्तमान workflow का हिस्सा नहीं है।
-4. GitHub Actions का latest successful APK build install करें।
+## Chat test
+- Approved student aur teacher accounts se sign in karein.
+- Dono ko ek hi assigned batch mein rakhkar text message bhejein.
+- Alag batch ke account se isolation verify karein.
+- Network reconnect aur logout/login ke baad message loading test karein.
 
-## इस्तेमाल
-
-- Admin, Teacher और Student अपने approved account से sign in करें।
-- User केवल अपने assigned batch की community chat इस्तेमाल करे।
-- Chat में text-only messages भेजें।
-- Study material, PDFs, images और homework files Google Classroom में upload करें और संबंधित Classroom link ऐप के Study Material section में share करें।
-
-## जरूरी बातें
-
-- Chat messages और batch membership Firestore में रहते हैं।
-- Google Classroom links URL के रूप में store/open होते हैं; full Google Classroom API/OAuth integration उपलब्ध नहीं है।
-- इस setup के लिए push notifications या paid cloud functions enable न करें।
-- अलग Admin, Teacher और Student accounts से live permission तथा cross-batch access test करें।
+## Important
+- Chat mein file attachment feature nahi hai.
+- Study material aur homework files Google Classroom mein upload karein aur app mein relevant Classroom link share karein.
+- Push notifications aur billing-dependent backend services is setup ka hissa nahi hain.
