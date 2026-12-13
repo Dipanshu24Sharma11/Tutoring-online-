@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -97,11 +100,33 @@ public class MainActivity extends Activity {
     private interface MeetingAction { void run(com.google.firebase.firestore.DocumentSnapshot meeting, Map<String,Object> profile); }
     private class FirebaseBridge {
         @JavascriptInterface public void signIn(String email, String password, String callbackId) {
+            Log.i("FirebaseLoginDiag", "signIn bridge entered; firebaseApps=" + FirebaseApp.getApps(MainActivity.this).size()
+                + "; projectId=" + FirebaseApp.getInstance().getOptions().getProjectId()
+                + "; package=" + getPackageName());
+            Handler handler = new Handler(Looper.getMainLooper());
+            AtomicBoolean authFinished = new AtomicBoolean(false);
+            handler.postDelayed(() -> {
+                if (authFinished.compareAndSet(false, true)) {
+                    Log.e("FirebaseLoginDiag", "Firebase Authentication task did not complete within 12 seconds.");
+                    respond(callbackId, error("Android received the login request, but Firebase Authentication did not respond within 12 seconds. This is not a Firestore Rules error. Check Firebase project API access and Email/Password sign-in settings."));
+                }
+            }, 12000);
             auth.signInWithEmailAndPassword(email.trim(), password)
                 .addOnSuccessListener(result -> {
+                    if (!authFinished.compareAndSet(false, true)) return;
+                    Log.i("FirebaseLoginDiag", "Firebase Authentication succeeded; starting Firestore profile read.");
                     String uid = result.getUser().getUid();
+                    AtomicBoolean profileFinished = new AtomicBoolean(false);
+                    handler.postDelayed(() -> {
+                        if (profileFinished.compareAndSet(false, true)) {
+                            Log.e("FirebaseLoginDiag", "Firestore profile read did not complete within 12 seconds.");
+                            respond(callbackId, error("Firebase Authentication succeeded, but the Firestore user profile did not respond within 12 seconds. Check Firestore connectivity and rules."));
+                        }
+                    }, 12000);
                     firestore.collection("users").document(uid).get()
                         .addOnSuccessListener(doc -> {
+                            if (!profileFinished.compareAndSet(false, true)) return;
+                            Log.i("FirebaseLoginDiag", "Firestore profile read succeeded.");
                             if (!doc.exists()) {
                                 auth.signOut();
                                 respond(callbackId, error("Your account profile was not found. Contact the administrator."));
@@ -132,9 +157,18 @@ public class MainActivity extends Activity {
                                 respond(callbackId, error("Could not read your account profile."));
                             }
                         })
-                        .addOnFailureListener(e -> { auth.signOut(); respond(callbackId, error(message(e))); });
+                        .addOnFailureListener(e -> {
+                            if (!profileFinished.compareAndSet(false, true)) return;
+                            Log.e("FirebaseLoginDiag", "Firestore profile read failed.", e);
+                            auth.signOut();
+                            respond(callbackId, error(message(e)));
+                        });
                 })
-                .addOnFailureListener(e -> respond(callbackId, error(message(e))));
+                .addOnFailureListener(e -> {
+                    if (!authFinished.compareAndSet(false, true)) return;
+                    Log.e("FirebaseLoginDiag", "Firebase Authentication failed.", e);
+                    respond(callbackId, error(message(e)));
+                });
         }
 
         @JavascriptInterface public void register(String name, String email, String password, String mobile, String callbackId) {
