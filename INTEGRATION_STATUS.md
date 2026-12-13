@@ -1,54 +1,50 @@
 # Integration status
 
-## Firebase-backed features implemented in the current code
+## Current Firebase-backed app features
 - Firebase Email/Password sign-in and student self-registration with pending approval.
 - Admin approval and managed account creation.
 - Firestore batch creation, listing, teacher/student multi-batch assignment, and guarded batch deletion.
-- Homework, tests, notices, study materials, meeting schedules, and recording-link publication.
-- Homework, test, and study-material attachments upload to Firebase Storage; Firestore stores their metadata and download URLs.
-- Attendance is stored in Firestore; admin and assigned teachers can load student names for their batch.
-- Students submit homework answers to Firestore; staff can review submissions for their batches.
-- Password changes reauthenticate with Firebase Authentication.
-- Classroom chat messages are stored in Firestore and refreshed for room members.
-- Whiteboard snapshots and classroom attachments upload to Firebase Storage.
-- Dashboard admin counts and batch progress are calculated from Firebase records.
-- Jitsi provides multi-user live video in the external Jitsi app/browser. The in-app classroom provides shared chat, whiteboard, and files.
+- Homework instructions, tests, notices, study-material descriptions and Google Classroom links are stored in Firestore.
+- Attendance, student text submissions, batch chat messages, room chat messages, and meeting schedules are stored in Firestore.
+- Meeting schedules have a 60-minute expiry window.
+- Google Classroom is used externally for study-material files and attachments. The app stores and opens the Classroom URL; it does not upload files to Firebase Storage.
+- Jitsi provides multi-user live video in the external Jitsi app/browser.
 
-## Firebase setup required
-1. In Firebase Console, enable **Storage** for the same Firebase project (if not already enabled).
-2. Publish the repository's `firestore.rules` in Firestore Rules.
-3. Publish the repository's `storage.rules` in Firebase Storage Rules.
-4. Build and install a fresh APK after the latest GitHub Actions workflow succeeds.
-5. Test with one admin, one teacher assigned to a batch, and one student assigned to that batch.
+## Firebase setup
+1. Publish the repository's `firestore.rules` in Firestore Database → Rules.
+2. No Firebase Storage deployment is required by this app. The Android Firebase Storage SDK and upload code have been removed.
+3. The existing Firebase Storage bucket and its Console rules are not deleted; the app simply no longer uses them.
+4. Build and install the latest APK after GitHub Actions succeeds.
+5. Test with separate admin, teacher, and student accounts.
 
 ## Remaining limitations / follow-up
 - Jitsi video opens externally; the app does not embed its own video-conferencing server.
 - Recording publication is by external hosted link. There is no automatic cloud recording of all Jitsi participants.
 - Google sign-in is not configured; it requires a Google OAuth web client ID and Firebase Console setup.
+- Google Classroom links are shared as URLs. Full Google Classroom API/OAuth integration is not implemented.
 - Play Store release signing requires a private signing keystore controlled by the app owner. Never place keystore passwords or private keys in the public repository.
-- End-to-end Firebase behavior still needs live testing after deploying both rules files and enabling Storage. A successful APK build alone does not prove deployed rules or bucket configuration.
+- End-to-end Firebase behavior still needs live testing. A successful APK build alone does not prove deployed rules or live account permissions.
 - Batch deletion is blocked while teachers or students remain assigned; review historical content before deleting any empty batch.
 
 ## Deployment and testing
-- Firestore and Storage rules must both be deployed before testing classroom chat, whiteboard, and file uploads.
-- Verify sign-in, batch creation, assignment, homework publication and submission, attendance, class chat, whiteboard sync, and attachments with separate admin, teacher, and student accounts.
-- Do not treat the app as production-complete until these end-to-end tests pass.
-
+- Only Firestore Rules are part of this repository's Firebase deployment configuration.
+- Verify sign-in, batch creation, assignment, homework/test/notice publication, Classroom link opening, homework text submission, attendance, text chat, and 60-minute meeting expiry with separate admin, teacher, and student accounts.
+- Do not expect in-app file uploads or attachments; upload those files directly in Google Classroom and share the relevant Classroom link in this app.
+- Do not treat the app as production-complete until end-to-end role-based and cross-batch security tests pass.
 
 ## Master feature audit (2026-12-13)
 A detailed acceptance checklist is maintained in [FEATURE_MASTER_REQUIREMENTS.md](FEATURE_MASTER_REQUIREMENTS.md).
 
-### Additional verified from source review
-- The web app already contains role-aware Home, account/batch management, homework, submissions, tests, notices, materials, meetings, calendar, attendance, progress, classroom, and community-chat screens.
-- The meeting creation flow and UI enforce a 60-minute class window; this still requires server-time and live Firebase boundary testing.
-- The app shares Google Classroom URLs as external study-material links. It is not currently a full Google Classroom API/OAuth integration.
-- The login handler calls the Android Firebase bridge and opens the portal only after the bridge returns a successful profile. A compiled APK does not verify this live path.
-
-### Not yet confirmed / follow-up work
-- Forgot Password flow and safe profile editing are not confirmed in the current source audit.
-- End-to-end role-based tests, cross-batch isolation tests, Storage Rules tests, and physical-device login tests remain outstanding.
-- Calendar aggregation of every dated homework/test/notice item needs validation.
+### Source-review notes
+- The app contains role-aware Home, account/batch management, homework, submissions, tests, notices, materials, meetings, calendar, attendance, progress, classroom, and community-chat screens.
+- The meeting creation flow and UI enforce a 60-minute class window; server-time and live Firebase boundary testing are still required.
+- The login handler opens the portal only after the Android Firebase bridge returns a successful profile. A compiled APK does not verify this live path.
 - Push notifications remain intentionally out of scope; do not add notification or billing-dependent services without separate approval.
 
-### Release gate
+### Not yet confirmed
+- Forgot Password flow and safe profile editing are not confirmed in the current source audit.
+- End-to-end role-based tests, cross-batch isolation tests, and physical-device login tests remain outstanding.
+- Calendar aggregation of every dated homework/test/notice item needs validation.
+
+## Release gate
 Do not mark the app production-ready until the mandatory Admin/Teacher/Student/security/meeting/lifecycle test matrix in FEATURE_MASTER_REQUIREMENTS.md passes. Preserve existing Firebase data during all fixes.
