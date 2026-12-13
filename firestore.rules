@@ -54,7 +54,10 @@ service cloud.firestore {
       // Admin-created accounts: only an already-approved admin may create another profile.
       allow create: if (
         signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name','email','role','approved','status','createdAt','batchIds'])
+        && request.resource.data.keys().hasOnly(['name','email','mobile','role','approved','status','createdAt','batchIds'])
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.mobile is string
         && request.resource.data.role == 'student'
         && request.resource.data.approved == false
         && request.resource.data.status == 'pending'
