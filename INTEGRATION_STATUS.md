@@ -33,3 +33,22 @@
 - Firestore and Storage rules must both be deployed before testing classroom chat, whiteboard, and file uploads.
 - Verify sign-in, batch creation, assignment, homework publication and submission, attendance, class chat, whiteboard sync, and attachments with separate admin, teacher, and student accounts.
 - Do not treat the app as production-complete until these end-to-end tests pass.
+
+
+## Master feature audit (2026-12-13)
+A detailed acceptance checklist is maintained in [FEATURE_MASTER_REQUIREMENTS.md](FEATURE_MASTER_REQUIREMENTS.md).
+
+### Additional verified from source review
+- The web app already contains role-aware Home, account/batch management, homework, submissions, tests, notices, materials, meetings, calendar, attendance, progress, classroom, and community-chat screens.
+- The meeting creation flow and UI enforce a 60-minute class window; this still requires server-time and live Firebase boundary testing.
+- The app shares Google Classroom URLs as external study-material links. It is not currently a full Google Classroom API/OAuth integration.
+- The login handler calls the Android Firebase bridge and opens the portal only after the bridge returns a successful profile. A compiled APK does not verify this live path.
+
+### Not yet confirmed / follow-up work
+- Forgot Password flow and safe profile editing are not confirmed in the current source audit.
+- End-to-end role-based tests, cross-batch isolation tests, Storage Rules tests, and physical-device login tests remain outstanding.
+- Calendar aggregation of every dated homework/test/notice item needs validation.
+- Push notifications remain intentionally out of scope; do not add notification or billing-dependent services without separate approval.
+
+### Release gate
+Do not mark the app production-ready until the mandatory Admin/Teacher/Student/security/meeting/lifecycle test matrix in FEATURE_MASTER_REQUIREMENTS.md passes. Preserve existing Firebase data during all fixes.
