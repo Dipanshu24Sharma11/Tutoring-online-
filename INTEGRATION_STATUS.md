@@ -1,19 +1,20 @@
 # Integration status
 
-## Current Firebase-backed app features
+## Current app features
 - Firebase Email/Password sign-in and student self-registration with pending approval.
 - Admin approval and managed account creation.
 - Firestore batch creation, listing, teacher/student multi-batch assignment, and guarded batch deletion.
 - Homework instructions, tests, notices, study-material descriptions and Google Classroom links are stored in Firestore.
 - Attendance, student text submissions, batch chat messages, room chat messages, and meeting schedules are stored in Firestore.
 - Meeting schedules have a 60-minute expiry window.
-- Google Classroom is used externally for study-material files and attachments. The app stores and opens the Classroom URL; it does not upload files to Firebase Storage.
+- Google Classroom is used externally for study-material files and homework attachments. The app stores and opens Classroom URLs; it does not upload files.
+- Batch Community is text-only.
 - Jitsi provides multi-user live video in the external Jitsi app/browser.
 
 ## Firebase setup
-1. Publish the repository's `firestore.rules` in Firestore Database → Rules.
-2. No Firebase Storage deployment is required by this app. The Android Firebase Storage SDK and upload code have been removed.
-3. The existing Firebase Storage bucket and its Console rules are not deleted; the app simply no longer uses them.
+1. Publish the repository's `firestore.rules` in Firestore Database → Rules after reviewing them against the live schema.
+2. The Android app uses Firebase Authentication and Cloud Firestore only; no file-storage SDK or upload integration is included.
+3. The existing remote bucket and its data are not deleted by this repository change. The app no longer references or uses that service.
 4. Build and install the latest APK after GitHub Actions succeeds.
 5. Test with separate admin, teacher, and student accounts.
 
@@ -29,7 +30,7 @@
 ## Deployment and testing
 - Only Firestore Rules are part of this repository's Firebase deployment configuration.
 - Verify sign-in, batch creation, assignment, homework/test/notice publication, Classroom link opening, homework text submission, attendance, text chat, and 60-minute meeting expiry with separate admin, teacher, and student accounts.
-- Do not expect in-app file uploads or attachments; upload those files directly in Google Classroom and share the relevant Classroom link in this app.
+- Upload study files directly in Google Classroom and share the relevant class/post link in this app.
 - Do not treat the app as production-complete until end-to-end role-based and cross-batch security tests pass.
 
 ## Master feature audit (2026-12-13)
