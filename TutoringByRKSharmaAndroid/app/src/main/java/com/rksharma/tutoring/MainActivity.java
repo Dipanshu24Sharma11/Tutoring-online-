@@ -107,10 +107,10 @@ public class MainActivity extends Activity {
             AtomicBoolean authFinished = new AtomicBoolean(false);
             handler.postDelayed(() -> {
                 if (authFinished.compareAndSet(false, true)) {
-                    Log.e("FirebaseLoginDiag", "Firebase Authentication task did not complete within 12 seconds.");
-                    respond(callbackId, error("Android received the login request, but Firebase Authentication did not respond within 12 seconds. This is not a Firestore Rules error. Check Firebase project API access and Email/Password sign-in settings."));
+                    Log.e("FirebaseLoginDiag", "Firebase Authentication task did not complete within 30 seconds. projectId=" + FirebaseApp.getInstance().getOptions().getProjectId());
+                    respond(callbackId, error("Firebase Authentication timed out after 30 seconds. No Authentication success or failure callback was received. Check Firebase Auth request diagnostics; this is before Firestore profile access."));
                 }
-            }, 12000);
+            }, 30000);
             auth.signInWithEmailAndPassword(email.trim(), password)
                 .addOnSuccessListener(result -> {
                     if (!authFinished.compareAndSet(false, true)) return;
@@ -119,10 +119,10 @@ public class MainActivity extends Activity {
                     AtomicBoolean profileFinished = new AtomicBoolean(false);
                     handler.postDelayed(() -> {
                         if (profileFinished.compareAndSet(false, true)) {
-                            Log.e("FirebaseLoginDiag", "Firestore profile read did not complete within 12 seconds.");
-                            respond(callbackId, error("Firebase Authentication succeeded, but the Firestore user profile did not respond within 12 seconds. Check Firestore connectivity and rules."));
+                            Log.e("FirebaseLoginDiag", "Firestore profile read did not complete within 20 seconds.");
+                            respond(callbackId, error("Firebase Authentication succeeded, but the Firestore user profile timed out after 20 seconds. Check Firestore connectivity and rules."));
                         }
-                    }, 12000);
+                    }, 20000);
                     firestore.collection("users").document(uid).get()
                         .addOnSuccessListener(doc -> {
                             if (!profileFinished.compareAndSet(false, true)) return;
@@ -166,8 +166,12 @@ public class MainActivity extends Activity {
                 })
                 .addOnFailureListener(e -> {
                     if (!authFinished.compareAndSet(false, true)) return;
-                    Log.e("FirebaseLoginDiag", "Firebase Authentication failed.", e);
-                    respond(callbackId, error(message(e)));
+                    String errorCode = e instanceof com.google.firebase.auth.FirebaseAuthException
+                        ? ((com.google.firebase.auth.FirebaseAuthException) e).getErrorCode()
+                        : e.getClass().getSimpleName();
+                    Log.e("FirebaseLoginDiag", "Firebase Authentication failed; code=" + errorCode
+                        + "; projectId=" + FirebaseApp.getInstance().getOptions().getProjectId(), e);
+                    respond(callbackId, error("Firebase Authentication error (" + errorCode + "): " + message(e)));
                 });
         }
 
