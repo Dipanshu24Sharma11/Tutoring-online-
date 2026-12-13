@@ -95,6 +95,25 @@ public class MainActivity extends Activity {
     private interface AdminAction { void run(Map<String,Object> profile); }
     private interface MeetingAction { void run(com.google.firebase.firestore.DocumentSnapshot meeting, Map<String,Object> profile); }
     private class FirebaseBridge {
+        @JavascriptInterface public void getLoginDiagnostics(String callbackId) {
+            try {
+                JSONObject d = new JSONObject();
+                d.put("firebaseApps", FirebaseApp.getApps(MainActivity.this).size());
+                d.put("projectId", FirebaseApp.getInstance().getOptions().getProjectId());
+                d.put("applicationId", FirebaseApp.getInstance().getOptions().getApplicationId());
+                d.put("packageName", getPackageName());
+                d.put("authInitialized", auth != null);
+                d.put("firestoreInitialized", firestore != null);
+                d.put("currentUserSignedIn", auth != null && auth.getCurrentUser() != null);
+                d.put("googleServicesResource", getResources().getIdentifier("default_web_client_id", "string", getPackageName()) != 0 ? "present" : "not_found");
+                d.put("success", true);
+                respond(callbackId, d.toString());
+            } catch (Exception e) {
+                Log.e("FirebaseLoginDiag", "Diagnostics failed", e);
+                respond(callbackId, error("Diagnostics failed: " + message(e)));
+            }
+        }
+
         @JavascriptInterface public void signIn(String email, String password, String callbackId) {
             Log.i("FirebaseLoginDiag", "signIn bridge entered; firebaseApps=" + FirebaseApp.getApps(MainActivity.this).size()
                 + "; projectId=" + FirebaseApp.getInstance().getOptions().getProjectId()
