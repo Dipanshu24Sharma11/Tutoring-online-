@@ -7,7 +7,7 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 - [x] Managed account creation, role approval, and batch assignment for admin workflows.
 - [x] Separate role-aware navigation and dashboards.
 - [x] Batch management and multi-batch teacher/student assignment.
-- [x] Homework, tests, notices, study materials, and attachments.
+- [x] Homework, tests, notices, and study-material instructions/links; file uploads are intentionally handled in Google Classroom, not inside the app.
 - [x] Google Classroom-compatible study-material links (external URL publishing/opening; not a full Google Classroom API integration).
 - [x] Student homework submissions and staff review.
 - [x] Attendance marking and student attendance history/percentage.
@@ -57,9 +57,9 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 
 ### 7. Homework, materials, notices, and tests
 - [x] Publish batch-scoped homework, tests, notices, and study materials.
-- [x] Attach files through the configured Firebase Storage integration.
+- [x] Share Google Classroom links for study materials; no Firebase Storage upload integration is included in the app.
 - [x] Submit homework and review submissions.
-- [ ] Verify due-date display, late submissions, file-size/type validation, and Storage Rules.
+- [ ] Verify due-date display, late submissions, and that Google Classroom links open for the intended batch.
 - [ ] Google Classroom support currently means sharing/opening Classroom URLs; a full Classroom API integration needs Google Cloud OAuth and API configuration.
 
 ### 8. UI, accessibility, and reliability
@@ -69,7 +69,7 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 - [ ] Verify accessibility labels, contrast, touch target sizes, and text scaling.
 
 ### 9. Firebase security and cost
-- [ ] Review and deploy Firestore Rules and Storage Rules to the correct Firebase project.
+- [ ] Review and deploy Firestore Rules to the correct Firebase project. Firebase Storage Rules are not required by the current app.
 - [ ] Test rules using separate Admin, Teacher, Student, cross-batch, and unauthenticated identities.
 - [ ] Confirm no secrets, service-account private keys, signing keys, or passwords are committed.
 - [ ] Keep optional features within the free-tier constraint; do not add paid-only services without explicit approval.
@@ -83,7 +83,7 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 
 ## Mandatory end-to-end test matrix
 1. Admin: sign in, approve a student, create a batch, assign teacher and student.
-2. Teacher: sign in, confirm only assigned batch appears, publish homework/notice/material, schedule a class, mark attendance.
+2. Teacher: sign in, confirm only assigned batch appears, publish homework/notice/material instructions and Classroom links, schedule a class, mark attendance.
 3. Student: sign in, confirm correct dashboard and assigned batch, view content, submit homework, view attendance, join batch chat.
 4. Security: attempt cross-batch reads/writes and role/approval self-escalation; all must be denied.
 5. Meeting: verify join is blocked before start and at/after the 60-minute expiry.
