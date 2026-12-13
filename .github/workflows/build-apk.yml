@@ -9,7 +9,6 @@ on:
       - 'TutoringByRKSharmaAndroid/**'
       - 'firebase.json'
       - 'firestore.rules'
-      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
   pull_request:
     branches:
@@ -18,7 +17,6 @@ on:
       - 'TutoringByRKSharmaAndroid/**'
       - 'firebase.json'
       - 'firestore.rules'
-      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -28,25 +26,20 @@ jobs:
   build:
     name: Build Tutoring APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Check Android Project
         working-directory: TutoringByRKSharmaAndroid
         run: |
@@ -54,7 +47,6 @@ jobs:
           ls -la
           test -f settings.gradle -o -f settings.gradle.kts
           test -f app/build.gradle -o -f app/build.gradle.kts
-
       - name: Validate bundled JavaScript
         working-directory: TutoringByRKSharmaAndroid
         run: |
@@ -68,12 +60,9 @@ jobs:
           Path('/tmp/tutoring-app.js').write_text(scripts[-1], encoding='utf-8')
           PY
           node --check /tmp/tutoring-app.js
-
       - name: Build Debug APK
         working-directory: TutoringByRKSharmaAndroid
-        run: |
-          gradle --no-daemon assembleDebug
-
+        run: gradle --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -81,7 +70,3 @@ jobs:
           path: TutoringByRKSharmaAndroid/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-
-# Rebuild triggered for admin Firebase account management updates.
-
-# Rebuild after batch creation UI refresh fix.
