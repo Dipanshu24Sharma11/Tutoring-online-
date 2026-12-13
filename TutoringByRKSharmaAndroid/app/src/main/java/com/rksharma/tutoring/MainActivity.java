@@ -137,13 +137,14 @@ public class MainActivity extends Activity {
                 .addOnFailureListener(e -> respond(callbackId, error(message(e))));
         }
 
-        @JavascriptInterface public void register(String name, String email, String password, String callbackId) {
+        @JavascriptInterface public void register(String name, String email, String password, String mobile, String callbackId) {
             auth.createUserWithEmailAndPassword(email.trim(), password)
                 .addOnSuccessListener(result -> {
                     String uid = result.getUser().getUid();
                     Map<String,Object> profile = new HashMap<>();
                     profile.put("name", name.trim());
                     profile.put("email", email.trim());
+                    profile.put("mobile", mobile.trim());
                     profile.put("role", "student");
                     profile.put("approved", false);
                     profile.put("status", "pending");
