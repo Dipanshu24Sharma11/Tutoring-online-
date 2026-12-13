@@ -26,11 +26,7 @@ import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
-import com.google.firebase.storage.StorageMetadata;
 import android.util.Log;
-import android.util.Base64;
 import com.google.firebase.firestore.FieldValue;
 import org.json.JSONObject;
 import java.util.HashMap;
@@ -386,29 +382,6 @@ public class MainActivity extends Activity {
                 catch(Exception e){respond(cb,error("Saved, but response formatting failed."));}})
                 .addOnFailureListener(e->respond(cb,error(message(e))));
         }
-        private void uploadLearningFiles(String collection,String batchId,org.json.JSONArray files,int index,
-                java.util.List<Map<String,Object>> uploaded,Map<String,Object> data,String cb) {
-            if(files==null||index>=files.length()){data.put("files",uploaded);saveLearningDocument(collection,data,cb);return;}
-            try {
-                JSONObject file=files.getJSONObject(index);
-                String name=file.optString("name","attachment"),mime=file.optString("type","application/octet-stream");
-                String dataUrl=file.optString("data","");
-                int comma=dataUrl.indexOf(',');
-                if(comma<0){respond(cb,error("Invalid attachment data for "+name));return;}
-                byte[] bytes=Base64.decode(dataUrl.substring(comma+1),Base64.DEFAULT);
-                if(bytes.length>10*1024*1024){respond(cb,error(name+" exceeds the 10 MB attachment limit."));return;}
-                String safeName=name.replaceAll("[^A-Za-z0-9._-]","_");
-                String storagePath="learningFiles/"+batchId+"/"+collection+"/"+java.util.UUID.randomUUID().toString()+"_"+safeName;
-                StorageReference ref=FirebaseStorage.getInstance().getReference().child(storagePath);
-                com.google.firebase.storage.StorageMetadata metadata=new com.google.firebase.storage.StorageMetadata.Builder()
-                    .setContentType(mime.isEmpty()?"application/octet-stream":mime).build();
-                ref.putBytes(bytes,metadata).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
-                    Map<String,Object> item=new HashMap<>();item.put("name",name);item.put("type",mime);
-                    item.put("url",uri.toString());item.put("storagePath",storagePath);
-                    uploaded.add(item);uploadLearningFiles(collection,batchId,files,index+1,uploaded,data,cb);
-                }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
-            } catch(Exception e){respond(cb,error("Could not process attachment."));}
-        }
         @JavascriptInterface public void publishLearningItem(String type,String payload,String cb) {
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
             if(u==null){respond(cb,error("Sign in again."));return;}
@@ -437,7 +410,7 @@ public class MainActivity extends Activity {
                             data.put("batchId",batchId);data.put("createdBy",u.getUid());
                             data.put("by",String.valueOf(p.getOrDefault("name","Teacher")));
                             data.put("createdAt",com.google.firebase.Timestamp.now());
-                            uploadLearningFiles(collection,batchId,input.optJSONArray("files"),0,new java.util.ArrayList<>(),data,cb);
+                            saveLearningDocument(collection,data,cb);
                         } catch(Exception e){respond(cb,error("Invalid content."));}
                     }).addOnFailureListener(e->respond(cb,error(message(e))));
                 }).addOnFailureListener(e->respond(cb,error(message(e))));
@@ -541,7 +514,7 @@ public class MainActivity extends Activity {
                 if((teachers!=null&&!teachers.isEmpty())||(students!=null&&!students.isEmpty())){
                     respond(cb,error("Remove all teacher and student assignments before deleting this batch."));return;
                 }
-                String[] collections={"assignments","tests","notices","materials","classes","meetings","recordings","attendance","submissions","roomChats","roomBoards","roomAttachments"};
+                String[] collections={"assignments","tests","notices","materials","classes","meetings","recordings","attendance","submissions","roomChats"};
                 checkBatchContentBeforeDelete(batchId,cb,0,collections);
             }).addOnFailureListener(e->respond(cb,error(message(e)))));
         }
@@ -620,70 +593,13 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript(
                 "window.onRoomChatUpdate&&window.onRoomChatUpdate("+JSONObject.quote(meetingId)+","+JSONObject.quote(payload)+")",null);});
         }
-        @JavascriptInterface public void saveRoomBoard(String meetingId,String dataUrl,String cb) {
-            withMeetingAccess(meetingId,true,cb,(meeting,p)->{
-                String batchId=meeting.getString("batchId");
-                if(dataUrl==null||dataUrl.isEmpty()){
-                    Map<String,Object> blank=new HashMap<>();blank.put("meetingId",meetingId);blank.put("batchId",batchId);
-                    blank.put("updatedBy",auth.getCurrentUser().getUid());blank.put("downloadUrl","");blank.put("updatedAt",FieldValue.serverTimestamp());
-                    firestore.collection("roomBoards").document(meetingId).set(blank).addOnSuccessListener(v->respond(cb,success("Whiteboard cleared."))).addOnFailureListener(e->respond(cb,error(message(e))));
-                    return;
-                }
-                try{
-                    int comma=dataUrl.indexOf(',');
-                    byte[] bytes=Base64.decode(comma>=0?dataUrl.substring(comma+1):dataUrl,Base64.DEFAULT);
-                    if(bytes.length>5*1024*1024){respond(cb,error("Whiteboard image is too large."));return;}
-                    StorageReference ref=FirebaseStorage.getInstance().getReference().child("roomBoards/"+batchId+"/"+meetingId+"/board.jpg");
-                    ref.putBytes(bytes,new com.google.firebase.storage.StorageMetadata.Builder().setContentType("image/jpeg").build()).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
-                        Map<String,Object> board=new HashMap<>();board.put("meetingId",meetingId);board.put("batchId",batchId);
-                        board.put("updatedBy",auth.getCurrentUser().getUid());board.put("downloadUrl",uri.toString());board.put("updatedAt",FieldValue.serverTimestamp());
-                        firestore.collection("roomBoards").document(meetingId).set(board).addOnSuccessListener(v->respond(cb,success("Whiteboard synced."))).addOnFailureListener(e->respond(cb,error(message(e))));
-                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
-                }catch(Exception e){respond(cb,error("Could not process whiteboard image."));}
-            });
-        }
-        @JavascriptInterface public void getRoomBoard(String meetingId,String cb) {
-            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomBoards").document(meetingId).get().addOnSuccessListener(d->{
-                try{JSONObject out=new JSONObject();out.put("success",true);out.put("downloadUrl",d.exists()?String.valueOf(d.get("downloadUrl")==null?"":d.get("downloadUrl")):"");respond(cb,out.toString());}
-                catch(Exception e){respond(cb,error("Could not read whiteboard."));}
-            }).addOnFailureListener(e->respond(cb,error(message(e)))));
-        }
-        @JavascriptInterface public void uploadRoomFile(String meetingId,String fileName,String mimeType,String dataUrl,String cb) {
-            withMeetingAccess(meetingId,true,cb,(meeting,p)->{
-                try{
-                    int comma=dataUrl==null?-1:dataUrl.indexOf(',');
-                    if(comma<0){respond(cb,error("Invalid file data."));return;}
-                    byte[] bytes=Base64.decode(dataUrl.substring(comma+1),Base64.DEFAULT);
-                    if(bytes.length>10*1024*1024){respond(cb,error("Each class attachment must be 10 MB or smaller."));return;}
-                    String batchId=meeting.getString("batchId");
-                    String safeName=(fileName==null?"file":fileName).replaceAll("[^A-Za-z0-9._-]","_");
-                    String storagePath="roomAttachments/"+batchId+"/"+meetingId+"/"+java.util.UUID.randomUUID().toString()+"_"+safeName;
-                    StorageReference ref=FirebaseStorage.getInstance().getReference().child(storagePath);
-                    com.google.firebase.storage.StorageMetadata metadata=new com.google.firebase.storage.StorageMetadata.Builder()
-                        .setContentType(mimeType==null||mimeType.isEmpty()?"application/octet-stream":mimeType).build();
-                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->ref.getDownloadUrl().addOnSuccessListener(uri->{
-                        com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
-                        Map<String,Object> item=new HashMap<>();item.put("meetingId",meetingId);item.put("batchId",batchId);
-                        item.put("name",fileName==null?"Attachment":fileName);item.put("contentType",mimeType==null?"":mimeType);
-                        item.put("downloadUrl",uri.toString());item.put("storagePath",storagePath);item.put("uploadedBy",u.getUid());
-                        item.put("by",String.valueOf(p.getOrDefault("name","Teacher")));item.put("createdAt",FieldValue.serverTimestamp());
-                        firestore.collection("roomAttachments").add(item).addOnSuccessListener(doc->respond(cb,success("Attachment uploaded to Firebase Storage."))).addOnFailureListener(e->respond(cb,error(message(e))));
-                    }).addOnFailureListener(e->respond(cb,error(message(e))))).addOnFailureListener(e->respond(cb,error(message(e))));
-                }catch(Exception e){respond(cb,error("Could not upload attachment."));}
-            });
-        }
-        @JavascriptInterface public void listRoomFiles(String meetingId,String cb) {
-            withMeetingAccess(meetingId,false,cb,(meeting,p)->firestore.collection("roomAttachments").whereEqualTo("meetingId",meetingId).whereEqualTo("batchId",meeting.getString("batchId")).get()
-                .addOnSuccessListener(s->sendLearningItems(cb,s)).addOnFailureListener(e->respond(cb,error(message(e)))));
-        }
-
         private boolean canAccessBatchChat(Map<String,Object> profile,String batchId,String uid) {
             if(profile==null||!Boolean.TRUE.equals(profile.get("approved"))||!"approved".equals(profile.get("status")))return false;
             String role=String.valueOf(profile.get("role"));
             if("admin".equals(role))return true;
             java.util.List<String> ids=(java.util.List<String>)profile.get("batchIds");
             if(ids!=null&&ids.contains(batchId))return true;
-            // Firestore and Storage rules perform the authoritative teacherIds check.
+            // Firestore Rules perform the authoritative teacherIds check.
             return "teacher".equals(role);
         }
         @JavascriptInterface public void sendBatchChatMessage(String batchId,String messageText,String cb) {
@@ -711,36 +627,6 @@ public class MainActivity extends Activity {
         }
         private void pushBatchPresenceUpdate(String batchId,String payload){
             runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.onBatchPresenceUpdate&&window.onBatchPresenceUpdate("+JSONObject.quote(batchId)+","+JSONObject.quote(payload)+")",null);});
-        }
-        @JavascriptInterface public void sendBatchChatAttachment(String batchId,String fileName,String mimeType,String base64,String messageText,String cb){
-            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();
-            if(u==null){respond(cb,error("Sign in again."));return;}
-            if(batchId==null||fileName==null||base64==null||base64.length()>14*1024*1024){respond(cb,error("Invalid attachment."));return;}
-            if(!("image/jpeg".equals(mimeType)||"image/png".equals(mimeType)||"image/webp".equals(mimeType)||"application/pdf".equals(mimeType))){respond(cb,error("Only JPG, PNG, WEBP or PDF files are allowed."));return;}
-            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
-                Map<String,Object> p=doc.getData();if(!canAccessBatchChat(p,batchId,u.getUid())){respond(cb,error("You are not an approved member of this batch."));return;}
-                try{
-                    byte[] bytes=Base64.decode(base64,Base64.DEFAULT);if(bytes.length==0||bytes.length>10*1024*1024){respond(cb,error("Attachment must be under 10 MB."));return;}
-                    String safeName=fileName.replaceAll("[^A-Za-z0-9._-]","_");String objectName=java.util.UUID.randomUUID().toString()+"_"+safeName;
-                    StorageReference ref=FirebaseStorage.getInstance().getReference().child("batchChats/"+batchId+"/"+u.getUid()+"/"+objectName);
-                    StorageMetadata metadata=new StorageMetadata.Builder().setContentType(mimeType).build();
-                    ref.putBytes(bytes,metadata).addOnSuccessListener(task->{
-                        Map<String,Object> data=new HashMap<>();data.put("batchId",batchId);data.put("uid",u.getUid());data.put("name",String.valueOf(p.getOrDefault("name","Member")));data.put("text",messageText==null?"":messageText.trim());data.put("fileName",safeName);data.put("fileType",mimeType);data.put("storagePath",ref.getPath());data.put("fileSize",bytes.length);data.put("createdAt",FieldValue.serverTimestamp());
-                        firestore.collection("batchChats").add(data).addOnSuccessListener(refDoc->respond(cb,success("Attachment sent."))).addOnFailureListener(e->respond(cb,error(message(e))));
-                    }).addOnFailureListener(e->respond(cb,error(message(e))));
-                }catch(Exception e){respond(cb,error("Could not process attachment."));}
-            }).addOnFailureListener(e->respond(cb,error(message(e))));
-        }
-        @JavascriptInterface public void downloadBatchChatAttachment(String batchId,String storagePath,String cb){
-            com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
-            if(batchId==null||storagePath==null||!storagePath.startsWith("batchChats/"+batchId+"/")){respond(cb,error("Invalid attachment path."));return;}
-            firestore.collection("users").document(u.getUid()).get().addOnSuccessListener(doc->{
-                if(!canAccessBatchChat(doc.getData(),batchId,u.getUid())){respond(cb,error("You are not a member of this batch."));return;}
-                FirebaseStorage.getInstance().getReference().child(storagePath).getBytes(10L*1024*1024).addOnSuccessListener(bytes->{
-                    try{JSONObject out=new JSONObject();out.put("success",true);out.put("base64",Base64.encodeToString(bytes,Base64.NO_WRAP));respond(cb,out.toString());}
-                    catch(Exception e){respond(cb,error("Could not prepare the attachment."));}
-                }).addOnFailureListener(e->respond(cb,error(message(e))));
-            }).addOnFailureListener(e->respond(cb,error(message(e))));
         }
         @JavascriptInterface public void startBatchChatListener(String batchId,String cb) {
             com.google.firebase.auth.FirebaseUser u=auth.getCurrentUser();if(u==null){respond(cb,error("Sign in again."));return;}
