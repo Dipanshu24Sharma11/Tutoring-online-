@@ -12,12 +12,6 @@
           "package_name": "com.rksharma.tutoring"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "849862349585-qfbvn0di4rc7pr67mbplvai02d8kf2d9.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
       "api_key": [
         {
           "current_key": "AIzaSyBwRLjt_3G9WtPvblJlQMtCMjpgVuTBrP4"
@@ -25,12 +19,7 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "849862349585-qfbvn0di4rc7pr67mbplvai02d8kf2d9.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }
