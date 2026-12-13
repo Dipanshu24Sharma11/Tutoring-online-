@@ -1,27 +1,25 @@
-# Batch Community — Firebase deployment (Hindi)
+# Batch Community — setup (Hindi)
 
-इस अपडेट में Batch Community के लिए ये backend हिस्से जोड़े गए हैं:
-- Firestore में batch-scoped messages, online presence और device tokens.
-- Firebase Storage में JPG, PNG, WEBP और PDF attachment upload (अधिकतम 10 MB).
-- Cloud Function जो उसी batch के approved students/teachers को FCM push notification भेजती है.
-- Android FCM notification service.
+इस ऐप के Batch Community में केवल text messages भेजे और पढ़े जाते हैं।
+फोटो, PDF और अन्य file attachments का विकल्प उपलब्ध नहीं है।
 
-## एक बार deploy करें
+## Firebase setup
 
-Repository root में Firebase CLI से login करके:
+1. Firebase Console में सही project चुनें।
+2. Firestore Database → Rules में repository की root file `firestore.rules` का reviewed content publish करें।
+3. Firebase Storage के लिए कोई setup या rules deployment इस ऐप के वर्तमान workflow का हिस्सा नहीं है।
+4. GitHub Actions का latest successful APK build install करें।
 
-```bash
-npm --prefix functions install
-firebase deploy --only firestore:rules,storage,functions
-```
+## इस्तेमाल
 
-Firebase project `tutoring-by-r-k-sharma` चुना होना चाहिए. Cloud Functions deploy करने के लिए Firebase project पर billing-enabled Blaze plan और Cloud Functions/Cloud Build APIs चालू होना जरूरी हो सकता है.
+- Admin, Teacher और Student अपने approved account से sign in करें।
+- User केवल अपने assigned batch की community chat इस्तेमाल करे।
+- Chat में text-only messages भेजें।
+- Study material, PDFs, images और homework files Google Classroom में upload करें और संबंधित Classroom link ऐप के Study Material section में share करें।
 
 ## जरूरी बातें
-- Android APK को नए Firebase Messaging dependency के साथ rebuild करें.
-- Users को नए APK में sign-in करना होगा ताकि उनका FCM token सुरक्षित रूप से `deviceTokens` में register हो.
-- Android notification permission/notification settings device पर enabled होनी चाहिए.
-- Storage और Firestore rules को deploy किए बिना attachments/presence काम नहीं करेंगे.
-- Functions deploy किए बिना server-side push notifications नहीं आएँगी.
-- Presence को heartbeat से refresh किया जाता है; force-stop या network loss के बाद online indicator अधिकतम लगभग 2 मिनट में stale हो जाता है.
-- Attachments केवल approved batch members के लिए हैं; file limit 10 MB है.
+
+- Chat messages और batch membership Firestore में रहते हैं।
+- Google Classroom links URL के रूप में store/open होते हैं; full Google Classroom API/OAuth integration उपलब्ध नहीं है।
+- इस setup के लिए push notifications या paid cloud functions enable न करें।
+- अलग Admin, Teacher और Student accounts से live permission तथा cross-batch access test करें।
