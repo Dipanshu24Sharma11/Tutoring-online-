@@ -11,7 +11,7 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 - [x] Google Classroom-compatible study-material links (external URL publishing/opening; not a full Google Classroom API integration).
 - [x] Student homework submissions and staff review.
 - [x] Attendance marking and student attendance history/percentage.
-- [x] Batch community chat and classroom chat backed by Firestore.
+- [x] Batch community chat and classroom chat backed by Firestore; Batch Community is text-only.
 - [x] Meeting scheduling with a 60-minute expiry window and access validation.
 - [x] Calendar/timetable view, progress summary, password change, and local backup/export.
 - [x] GitHub Actions APK and AAB build workflows.
@@ -52,12 +52,12 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 ### 6. Batch community chat
 - [x] Real-time batch chat with sender and timestamp.
 - [ ] Verify membership isolation with two batches and unauthorized accounts.
-- [ ] Add pagination/retention limits and report/ moderation controls before broad public use.
+- [ ] Add pagination/retention limits and report/moderation controls before broad public use.
 - [ ] Verify reconnect and listener cleanup on logout/navigation.
 
 ### 7. Homework, materials, notices, and tests
 - [x] Publish batch-scoped homework, tests, notices, and study materials.
-- [x] Share Google Classroom links for study materials; no Firebase Storage upload integration is included in the app.
+- [x] Share Google Classroom links for study materials; file uploads are external to the app.
 - [x] Submit homework and review submissions.
 - [ ] Verify due-date display, late submissions, and that Google Classroom links open for the intended batch.
 - [ ] Google Classroom support currently means sharing/opening Classroom URLs; a full Classroom API integration needs Google Cloud OAuth and API configuration.
@@ -69,7 +69,7 @@ This document is the acceptance checklist for the Android app. It distinguishes 
 - [ ] Verify accessibility labels, contrast, touch target sizes, and text scaling.
 
 ### 9. Firebase security and cost
-- [ ] Review and deploy Firestore Rules to the correct Firebase project. Firebase Storage Rules are not required by the current app.
+- [ ] Review and deploy Firestore Rules to the correct Firebase project.
 - [ ] Test rules using separate Admin, Teacher, Student, cross-batch, and unauthenticated identities.
 - [ ] Confirm no secrets, service-account private keys, signing keys, or passwords are committed.
 - [ ] Keep optional features within the free-tier constraint; do not add paid-only services without explicit approval.
