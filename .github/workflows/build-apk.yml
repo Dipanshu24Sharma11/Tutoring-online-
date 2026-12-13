@@ -9,7 +9,6 @@ on:
       - 'TutoringByRKSharmaAndroid/**'
       - 'firebase.json'
       - 'firestore.rules'
-      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
   pull_request:
     branches:
@@ -18,7 +17,6 @@ on:
       - 'TutoringByRKSharmaAndroid/**'
       - 'firebase.json'
       - 'firestore.rules'
-      - 'storage.rules'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -83,5 +81,4 @@ jobs:
           retention-days: 14
 
 # Rebuild triggered for admin Firebase account management updates.
-
 # Rebuild after batch creation UI refresh fix.
