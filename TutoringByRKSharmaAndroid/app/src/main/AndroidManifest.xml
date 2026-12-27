@@ -7,7 +7,9 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:allowBackup="true"
-        android:label="Tutoring by R.K. Sharma"
+        android:icon="@drawable/educonnect_icon"
+        android:roundIcon="@drawable/educonnect_icon"
+        android:label="EduConnect"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
